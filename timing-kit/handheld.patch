@@ -1,0 +1,176 @@
+diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
+--- a/timing-kit/windows/fsr4time.c	2026-11-28 11:52:47.707414612 +0100
++++ b/timing-kit/windows/fsr4time.c	2026-11-28 11:52:47.730285590 +0100
+@@ -547,6 +547,20 @@
+ 
+ // One DLL (the one next to the exe), every size and scene. Lines "R|..." are what the summary is made from.
+ static bool all_presets = false;      // --all-presets: Quality and Performance sizes too (passed on to each DLL's run as "all")
++static bool handheld = false;      // --handheld: only the sizes below (passed on to each DLL's run as "handheld")
++static bool warm_only = false;     // a warm-up run: one size only (passed on to the run as "warm")
++// --handheld: an Ayaneo 2's targets: its 1920x1200 panel, docked 1080p and 800p, each at Balanced (output / 1.7, 16 jitter steps as the
++// kit's Balanced sizes), Performance (/ 2, 32 steps) and Ultra Performance (/ 3, 72 steps); 1130x636 and 754x472 are the kit's own sizes
++static const struct { UINT ow, oh, rw, rh; int phases; const char* tag; } handheld_sizes[9] = {
++    {1920, 1200, 1130, 706, 16, " B"}, {1920, 1200, 960, 600, 32, " P"}, {1920, 1200, 640, 400, 72, " UP"},
++    {1920, 1080, 1130, 636, 16, " B"}, {1920, 1080, 960, 540, 32, " P"}, {1920, 1080, 640, 360, 72, " UP"},
++    {1280, 800, 754, 472, 16, " B"}, {1280, 800, 640, 400, 32, " P"}, {1280, 800, 428, 268, 72, " UP"}};
++#define HANDHELD_SIZES(sizes, nsizes)                                                                                                       \
++    for (int hs = 0; hs < 9; ++hs) {                                                                                                         \
++        sizes[hs].ow = handheld_sizes[hs].ow; sizes[hs].oh = handheld_sizes[hs].oh; sizes[hs].rw = handheld_sizes[hs].rw;                 \
++        sizes[hs].rh = handheld_sizes[hs].rh; sizes[hs].phases = handheld_sizes[hs].phases; sizes[hs].tag = handheld_sizes[hs].tag;         \
++        nsizes = hs + 1;                                                                                                                     \
++    }
+ // Quality / Performance render size and jitter steps for an output, as AMD's loader reports them (the query FSR offers a game); if the
+ // query fails, FSR's own formula (output / ratio, rounded down; 8 x ratio^2 steps)
+ static void PresetSize(ffxFunctions* fx, uint32_t ow, uint32_t oh, uint32_t mode, double ratio, UINT* rw, UINT* rh, int* phases) {
+@@ -600,7 +614,8 @@
+         {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
+         {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
+     int nsizes = 6;
+-    if (all_presets)
++    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    else if (all_presets)
+         for (int m = 0; m < 2; ++m)
+             for (int o = 0; o < 3; ++o) {
+                 sizes[nsizes].ow = sizes[o].ow; sizes[nsizes].oh = sizes[o].oh; sizes[nsizes].tag = m ? " P" : " Q";
+@@ -621,7 +636,7 @@
+         char label[64], idtext[40] = "";      // with one variant the lines carry the folder's name alone, as before
+         if (nv == 1) snprintf(label, sizeof(label), "%s", name);
+         else { snprintf(label, sizeof(label), "%.40s, variant %d of %d", name, vi + 1, nv); snprintf(idtext, sizeof(idtext), ", id %llx", (unsigned long long)chosen); }
+-        for (int si = 0; si < nsizes; ++si) {
++        for (int si = 0; si < (warm_only ? 1 : nsizes); ++si) {      // a warm-up run brings the clocks up: one size is enough
+             if (quick && sizes[si].ow == 2560) continue;
+             const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
+             const int phases = sizes[si].phases;
+@@ -1353,6 +1368,7 @@
+     if (m > RUN_LIMIT_MIN) m = RUN_LIMIT_MIN;
+     return (DWORD)m * 60000u;
+ }
++static bool warm_run;      // this RunDll call is the warm-up's (its run takes one size only)
+ static void RunDll(const char* name, int inpack, const char* base, const char* raw, bool quick, const char* what) {
+     char src[MAX_PATH], cmd[1024];
+     snprintf(src, sizeof(src), "dlls\\%s\\amd_fidelityfx_upscaler_dx12.dll", name);
+@@ -1364,22 +1380,23 @@
+         }
+     } else if (!HelixIsNgx(name, cmd, sizeof(cmd)) && (HelixDllFrom(name, src, sizeof(src)), !CopyFileA(src, "amd_fidelityfx_upscaler_dx12.dll", FALSE))) { printf("%s: no amd_fidelityfx_upscaler_dx12.dll in that folder, skipped\n", name); return; }
+     // HelixSR: files a folder's DLL loads next to itself (HLX FSR 4 Full: AMD's FSR as fsr4_full.dll, and its settings), for this run only
+-    static const char* const besides[] = {"fsr4_full.dll", "hlx_fsr4.ini"};
+-    bool placed[2] = {false, false};
+-    for (int b = 0; b < 2 && inpack < 0; ++b) {
++    static const char* const besides[] = {"fsr4_full.dll", "hlx_fsr4.ini", "fsr4_hybrid.ini"};      // (fsr4_hybrid.ini: the hybrid upscaler's routes)
++    bool placed[3] = {false, false, false};
++    for (int b = 0; b < 3 && inpack < 0; ++b) {
+         char bs[MAX_PATH];
+         snprintf(bs, sizeof(bs), "dlls\\%s\\%s", name, besides[b]);
+         placed[b] = GetFileAttributesA(bs) != INVALID_FILE_ATTRIBUTES && CopyFileA(bs, besides[b], FALSE);
+     }
+     DeleteFileA("hlx_fsr4.log");   // HelixSR: HLX FSR 4 Full's log of this run only (its route lines go to the diagnostics)
++    DeleteFileA("fsr4_hybrid.log");   // the hybrid upscaler's log of this run only (which backend each size went to)
+     printf("%s %s ...\n", name, what); fflush(stdout);
+-    snprintf(cmd, sizeof(cmd), "\"%s%s\" --run \"%s\" \"%s\"%s%s", base, child_exe, name, raw, quick ? " quick" : " full", all_presets ? " all" : "");
++    snprintf(cmd, sizeof(cmd), "\"%s%s\" --run \"%s\" \"%s\"%s%s%s%s", base, child_exe, name, raw, quick ? " quick" : " full", all_presets ? " all" : "", handheld ? " handheld" : "", warm_run ? " warm" : "");
+     STARTUPINFOA si = {.cb = sizeof(si)};
+     PROCESS_INFORMATION pi;
+     HelixEnv(name, true);      // HelixSR: the folder's kit-env.txt for this run
+     const BOOL started_run = CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+     HelixEnv(name, false);
+-    if (!started_run) { printf("could not start a run for %s\n", name); if (ngxCopy) HelixNgxCleanup(name); for (int b = 0; b < 2; ++b) if (placed[b]) DeleteFileA(besides[b]); return; }
++    if (!started_run) { printf("could not start a run for %s\n", name); if (ngxCopy) HelixNgxCleanup(name); for (int b = 0; b < 3; ++b) if (placed[b]) DeleteFileA(besides[b]); return; }
+     const char* lim = getenv("FSR4TIME_LIMIT");
+     const DWORD limit = lim && atoi(lim) > 0 ? (DWORD)atoi(lim) * 1000u : RunLimit();
+     const ULONGLONG started = GetTickCount64();
+@@ -1418,8 +1435,25 @@
+         if (rf) fclose(rf);
+         if (lf) fclose(lf);
+     }
++    {   // the hybrid upscaler's routes for this run (fsr4_hybrid.log next to the program), each line once
++        FILE* lf = fopen("fsr4_hybrid.log", "r");
++        FILE* rf = lf ? fopen(raw, "a") : NULL;
++        char ln[300], seen[16][300];
++        int ns = 0;
++        while (lf && rf && fgets(ln, sizeof(ln), lf)) {
++            ln[strcspn(ln, "\r\n")] = 0;
++            if (!ln[0] || ns >= 16) continue;
++            bool dup = false;
++            for (int q = 0; q < ns; ++q) dup = dup || !strcmp(seen[q], ln);
++            if (dup) continue;
++            snprintf(seen[ns++], sizeof(seen[0]), "%s", ln);
++            fprintf(rf, "X|%s|hybrid|0|%.220s\n", name, ln);
++        }
++        if (rf) fclose(rf);
++        if (lf) fclose(lf);
++    }
+     if (ngxCopy) HelixNgxCleanup(name);
+-    for (int b = 0; b < 2; ++b) if (placed[b]) DeleteFileA(besides[b]);
++    for (int b = 0; b < 3; ++b) if (placed[b]) DeleteFileA(besides[b]);
+     fflush(stdout);
+ }
+ // A report ID: names one report in the channel, the results file and anything the tester writes about it (8 hex digits, from the clock,
+@@ -1457,7 +1491,11 @@
+         SetUnhandledExceptionFilter(Crashed);
+         if (getenv("FSR4TIME_CRASHTEST") && !strcmp(getenv("FSR4TIME_CRASHTEST"), argv[2])) printf("%d\n", *(volatile int*)(uintptr_t)0x18C);      // test of the above
+         if (getenv("FSR4TIME_HANGTEST") && !strcmp(getenv("FSR4TIME_HANGTEST"), argv[2])) Sleep(INFINITE);      // test of the time limit (RunDll)
+-        all_presets = argc > 5 && !strcmp(argv[5], "all");
++        for (int a = 5; a < argc; ++a) {      // the sizes this run uses: "all" (--all-presets) and/or "handheld"; "warm" for the warm-up
++            if (!strcmp(argv[a], "all")) all_presets = true;
++            else if (!strcmp(argv[a], "handheld")) handheld = true;
++            else if (!strcmp(argv[a], "warm")) warm_only = true;
++        }
+         return RunOne(argv[2], argc > 4 && !strcmp(argv[4], "quick"));
+     }
+     if (argc > 1 && !strcmp(argv[1], "--probe")) {      // (win10-helper.exe, from SetupRuntime) a device with this program's runtime: its GPU line
+@@ -1479,6 +1517,7 @@
+     for (int a = 1; a < argc; ++a) {
+         if (!strcmp(argv[a], "--quick")) quick = true;
+         if (!strcmp(argv[a], "--all-presets")) all_presets = true;
++        if (!strcmp(argv[a], "--handheld")) handheld = true;      // Ayaneo 2 targets: 1920x1200, 1920x1080 and 1280x800 at Balanced, Performance and Ultra Performance
+         if (!strcmp(argv[a], "--no-questions")) unattended = true;
+         if (!strcmp(argv[a], "--once")) once = true;
+         if (!strcmp(argv[a], "--study")) study = 1;
+@@ -1486,6 +1525,7 @@
+     }
+     if (study && !budget_set) budget = 30;      // 16 or 18 DLLs, about twice a normal run's
+     if (all_presets && !budget_set) budget *= 2;      // twice the sizes: twice the time for the same number of rounds
++    if (handheld && !budget_set) budget *= 1.5;      // nine sizes instead of six
+     if (budget < 1) budget = 1;
+     SYSTEMTIME st;
+     GetLocalTime(&st);
+@@ -1561,7 +1601,9 @@
+         char warm[MAX_PATH];
+         snprintf(warm, sizeof(warm), "%swarm-up.tmp", base);
+         for (int i = 0; i < nd; ++i) {
++            warm_run = true;
+             RunDll(names[i], inpack[i], base, warm, true, "(warm-up, not timed)");
++            warm_run = false;
+             bool ran = false;
+             FILE* wf = fopen(warm, "r");
+             char ln[512];
+@@ -1672,6 +1714,7 @@
+         refname ? "1b (an RDNA2 chip: AMD's shaders with the dot products split are the ones to compare with)" : "the first");
+     ADD("rounds: %d (%.0f minutes; every other round in reverse order); each figure is the mean of a DLL's runs, and where they\nspread by more than 3%% the smallest and largest are given; \"UP\" = Ultra Performance (render size a third of the output)\n",
+         rounds, (double)(GetTickCount64() - t0) / 60000.0);
++    if (handheld) ADD("handheld targets (--handheld): \"B\" = Balanced (render size the output / 1.7), \"P\" = Performance (half of it), \"UP\" = Ultra Performance (a third of it)\n");
+     if (all_presets) ADD("all presets (--all-presets): \"Q\" = Quality (render size two thirds of the output), \"P\" = Performance (half of it); no tag = Balanced\n");
+     if (rounds < 2) ADD("only one round: %s\n", once ? "--once" : "one round took too long on this card for a second one");
+     if (retimed) ADD("timed again after the rounds: %d runs of DLLs whose runs differed by more than 3%%\n", retimed);
+diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
+--- a/timing-kit/windows/helixsr.inc	2026-11-28 11:52:47.708186046 +0100
++++ b/timing-kit/windows/helixsr.inc	2026-11-28 11:52:47.730771671 +0100
+@@ -178,7 +178,8 @@
+         {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
+         {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
+     int nsizes = 6;
+-    if (all_presets)
++    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    else if (all_presets)
+         for (int m = 0; m < 2; ++m)
+             for (int o = 0; o < 3; ++o) {
+                 const double ratio = m ? 2.0 : 1.5;
+@@ -195,7 +196,7 @@
+     CHECK(ID3D12CommandQueue_GetTimestampFrequency(queue, &freq));
+     const D3D12_RESOURCE_STATES ST_IN = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, ST_OUT = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+ 
+-    for (int si = 0; si < nsizes; ++si) {
++    for (int si = 0; si < (warm_only ? 1 : nsizes); ++si) {      // a warm-up run brings the clocks up: one size is enough
+         if (quick && sizes[si].ow == 2560) continue;
+         const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
+         const int phases = sizes[si].phases;

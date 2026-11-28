@@ -1,0 +1,83 @@
+# Ayaneo 2 hybrid FSR 4 kit (2026-11-23)
+
+Nine targets, the ones that matter on the Ayaneo 2: **1920x1200** (its panel), **1920x1080** (docked) and **1280x800**, each at
+**Balanced**, **Performance** and **Ultra Performance**. Every DLL in `dlls\` is timed on all nine, still and moving, and the
+hybrid upscaler (`amd_fidelityfx_upscaler_dx12.dll`, a router) runs each target through the backend that wins there.
+
+## What is in here
+
+```
+helixsr-timing.exe, win10-helper.exe   the timing kit, built from HelixSR's kit source with --handheld (nine targets)
+amd_fidelityfx_loader_dx12.dll         the FFX loader the kit calls
+dlls\<name>\amd_fidelityfx_upscaler_dx12.dll
+                                       one folder per DLL the run times (the kit copies it in for that DLL's run):
+                                       lite-lossy (4.1.2l-lossy, the lt15 line), lite-exact (4.1.2l-exact, AMD Lite's
+                                       picture), full-lossy, 0-amd-fsr4 (full-exact: full FSR 4, in the kit's reference
+                                       slot so every other DLL's picture is measured against it), hlx (HLX FSR 4 from
+                                       HelixSR 3.4.1), hybrid (the router)
+fsr4-hybrid\<name>\...                 the same DLLs as the router's backends
+fsr4_hybrid.ini                        the router's routes: which backend runs which target
+pick.py                                fills fsr4_hybrid.ini's routes from a run's results-raw.txt
+run-ayaneo.sh                          runs it under Proton, in up to three passes
+```
+
+## Run it
+
+On the Ayaneo 2, AC power, nothing else running. Stop any tool that pins the power limit (the 30 W ryzenadj watchdog, or set
+SimpleDeckyTDP to 15 W for the last pass), or the 15w pass measures 30 W:
+
+```
+cd <this folder>
+bash run-ayaneo.sh                        # three passes of 40 minutes: base, wave32, 15w (asks for the sudo password once)
+PASSES="base wave32" bash run-ayaneo.sh   # without the power pass; MINUTES=60 for longer passes
+```
+
+| Pass | What changes |
+|---|---|
+| `base` | nothing: the machine as it is (~30 W) |
+| `wave32` | `RADV_PERFTEST=cswave32`: RADV runs compute shaders 32 lanes wide instead of 64; small dispatches may fill the 12 CUs better |
+| `15w` | `ryzenadj` STAPM/fast/slow limits at `LOW_W` (15) W, reapplied every 2 s, back to `RESTORE_W` (30) W after; the limits read back at the end are in `runs/15w/power.txt` |
+
+Each pass leaves `runs/<pass>/`: `console.txt`, the summary `results-<date>.txt` and the per-run figures `results-raw.txt`. The
+router's routes are in the summary's diagnostics (`hybrid|...|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy`).
+Each pass does several rounds: on one round the figures of the same DLL spread by up to 30% from run to run.
+
+## Fill the routes from the run
+
+```
+./pick.py runs/base/results-raw.txt fsr4_hybrid.ini            # the winners per target, printed
+./pick.py runs/base/results-raw.txt fsr4_hybrid.ini --write    # and written into the ini
+```
+
+A backend only wins a target if its picture is good enough: its distance from full FSR 4 (dB, the worse of the still and moving
+scenes) is at most `--margin` dB (default 4) below AMD Lite's own (`lite-exact`) at that target. Backends below that floor are
+listed with their dB. Use the pass you will play at (`runs/15w/...` on battery).
+
+pick.py also prints what playing at **1280x800 output** would save at 1080p and 1200p: the game renders and upscales to 800p
+and gamescope scales that to the screen. That is a game setting, not a route; the picture is softer on the 7" panel.
+
+Then `PASSES=base bash run-ayaneo.sh` again: the `hybrid` lines now show the picked backend per target, and the summary's
+picture column says whether that backend's picture is the DLL's own (`= lite-lossy`) or differs.
+
+## Use the hybrid in a game
+
+The router is one `amd_fidelityfx_upscaler_dx12.dll` plus `fsr4_hybrid.ini` and `fsr4-hybrid\`. Either
+
+- with HelixSR Scaler / OptiScaler: put it where "HLX FSR 4" sits (`OptiScaler\amd_fidelityfx_upscaler_dx12.dll`) and put AMD's
+  own FSR DLL next to it as `amd_fidelityfx_upscaler_dx12.amd.dll` if want AMD's FSR in the list too; or
+- in the game's folder in place of AMD's FSR 4 DLL (keep a copy of the old one), with `fsr4_hybrid.ini` and `fsr4-hybrid\` next to it.
+
+The overlay shows the version as `4.1.2-hybrid`; `fsr4_hybrid.log` next to it records which backend each target went to.
+
+## Caveats
+
+- **DeckyUpscaler is not in here.** Its DX12 drop-in exists only inside the overrides kit's encrypted test pack ("for timing only"),
+  so it cannot be shipped or decrypted. If DeckyUpscaler is installed on the Ayaneo, add its upscaler DLL as one more backend
+  (`dlls\decky\` and `fsr4-hybrid\decky\`, then a line in the ini) and it takes part in tonight's run.
+- **Picture comparison on a nondeterministic host.** Two copies of the same DLL already differ at 1200p on the test PC (the kit says
+  "differs from those above" for a twin copy), so picture lines are only meaningful at the sizes where the host is stable. The
+  timing columns are not affected.
+- **One backend per target, picked before the frame.** The router reads the route at the first dispatch of a target; a resolution or
+  preset change re-reads it and resets the new backend's history (no frame from the old backend is blended in).
+- HLX FSR 4 is in the run as the Ultra Performance candidate; if its shaders are absent on the device it fails its runs and the
+  summary lists why (nothing else is affected).

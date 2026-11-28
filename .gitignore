@@ -1,0 +1,8 @@
+.cache/
+third_party/
+build/
+out/
+*.dll
+*.exe
+*.tar.gz
+*.zip
