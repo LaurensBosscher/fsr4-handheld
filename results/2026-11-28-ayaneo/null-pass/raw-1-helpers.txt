@@ -1,0 +1,19 @@
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|7.3621|7.5542|8.7644|5.8699|5.3120|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|7.5534|7.8665|8.9288|6.0598|5.1953|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|7.3506|7.3346|8.7544|5.9361|5.2106|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|7.5292|7.7998|8.8530|6.0313|5.0709|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|7.7025|8.3816|8.5809|6.0286|5.0515|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|7.9114|8.5366|8.8293|6.1558|5.1055|03ccce21e20c0383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|6.6405|7.1692|7.8604|5.2881|4.5414|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|6.7441|7.0624|7.9057|5.3702|4.6544|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|6.5311|6.9020|7.8130|5.3038|4.3888|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|6.5093|6.7095|7.8133|5.1626|4.6315|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|6.8790|7.4546|7.6982|5.3796|4.3808|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.2634|7.7750|8.0488|5.5827|4.6444|0b94d171909a8383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.2818|3.3161|3.7935|2.6440|2.0531|729e126316790383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.6080|3.4904|3.7765|2.8535|2.0655|729e126316790383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|2.9950|2.9990|3.4504|2.6168|1.9100|729e126316790383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|2.9694|2.9760|3.4886|2.5623|1.8577|729e126316790383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.2938|3.3767|3.6262|2.8006|1.9544|729e126316790383
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.2097|3.3258|3.5070|2.6830|1.9914|729e126316790383
