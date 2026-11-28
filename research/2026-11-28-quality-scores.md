@@ -55,3 +55,8 @@ target with lower SSIM: dropped.
   compensation).
 - **One synthetic scene** (thin lines over a fine checker): a good thin-feature stress test, not a game.
 - 15 W timings drift between rounds (early rounds faster); medians of all rounds.
+- The kit's own `G` lines (unaligned PSNR against native) disagree between the FidelityFX and NGX paths at Ultra
+  Performance even where the pictures are byte-identical (router run: 23.8 vs 25.9 dB at 1200p UP), so one path passes
+  the wrong scene time or scene to its native comparison [INFERENCE]. The saved PNGs agree (identical outputs, one native
+  frame per target from the same phase table), and `kit/score.py` scores from the PNGs only, so the scores above are not
+  affected; the `G` lines are not used until this is fixed.
