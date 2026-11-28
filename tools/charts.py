@@ -4,8 +4,10 @@
   quality-vs-time.png   per handheld target: SSIM against the native frame vs upscaler time, Pareto front marked
   time-per-target.png   upscaler time per target and upscaler
   lt15-passes.png       lt15's per-pass cost (empty-pass SPIR-V overrides)
+  panel-tradeoff.png    on the 1920x1200 panel: SSIM vs total GPU time per frame for a game taking 20 ms at native 1200p
 
-Inputs: results/2026-11-28-ayaneo/groundtruth/score.md (kit/score.py's table) and results/2026-11-28-ayaneo/null-pass/raw-*.txt.
+Inputs: results/2026-11-28-ayaneo/groundtruth/score.md (kit/score.py's table), results/2026-11-28-ayaneo/null-pass/raw-*.txt
+and results/2026-11-28-ayaneo/panel/score-bilinear.md (kit/panel_score.py's table).
 Needs matplotlib (the repo's tools venv: .cache/tools/venv/bin/python tools/charts.py).
 """
 import collections
@@ -135,12 +137,47 @@ def lt15_passes():
     plt.close(fig)
 
 
+def panel_tradeoff(game_ms=20.0):
+    pts = []
+    for line in open(os.path.join(RES, "panel", "score-bilinear.md"), encoding="utf-8"):
+        f = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(f) < 8 or f[0] in ("target", "") or f[0].startswith("---") or f[1] == "0-amd-fsr4" or f[1] == "hlxd-full":
+            continue
+        try:
+            frac, ms, q = float(f[3]), float(f[4]), float(f[5])
+        except ValueError:
+            continue
+        out, preset = f[0].split(" ", 1)
+        name = {"hlxd": "HLX DLSS", "lite-lossy": "lt15", "no upscaler": "no upscaler"}.get(f[1], f[1])
+        label = f"{'1200p' if out == '1920x1200' else '800p'} {preset} {name}"
+        pts.append((game_ms * frac + ms, q, label, out == "1920x1200", f[1]))
+    fig, ax = plt.subplots(figsize=(12, 7))
+    for cost, q, label, native, slot in pts:
+        color = {"hlxd": "#1f77b4", "lite-lossy": "#d62728"}.get(slot, "#2ca02c")
+        ax.scatter(cost, q, s=70, color=color, marker="o" if native else "s", edgecolor="k", zorder=3)
+        ax.annotate(label, (cost, q), textcoords="offset points", xytext=(5, 4), fontsize=8)
+    front, best = [], -1.0
+    for cost, q, *_ in sorted(pts):
+        if q > best:
+            front.append((cost, q))
+            best = q
+    ax.step([c for c, _ in front], [q for _, q in front], where="post", color="#999999", lw=1, zorder=1)
+    ax.set_xlabel(f"total GPU time per frame, ms (game at {game_ms:.0f} ms native 1200p, scaled by render pixels, + upscaler)")
+    ax.set_ylabel("SSIM on the 1920x1200 panel x100 (800p scaled with bilinear, as gamescope)")
+    ax.set_title("Where to render on the Ayaneo 2's panel: circles = upscaled to 1200p, squares = 800p scaled by gamescope")
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "panel-tradeoff.png"), dpi=90)
+    plt.close(fig)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     rows = read_scores()
     quality_vs_time(rows)
     time_per_target(rows)
     lt15_passes()
+    panel_tradeoff()
     print("wrote", ", ".join(sorted(os.listdir(OUT))))
 
 
