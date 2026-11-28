@@ -5,6 +5,8 @@
   time-per-target.png   upscaler time per target and upscaler
   lt15-passes.png       lt15's per-pass cost (empty-pass SPIR-V overrides)
   panel-tradeoff.png    on the 1920x1200 panel: SSIM vs total GPU time per frame for a game taking 20 ms at native 1200p
+  hlxd-sweep.png        HLX DLSS at 800p/900p/1050p/1200p x Q/B/P/UP, scaled to the panel with gamescope's FSR 1: SSIM vs
+                        total GPU time per frame (game at 20 ms native 1200p)
 
 Inputs: results/2026-11-28-ayaneo/groundtruth/score.md (kit/score.py's table), results/2026-11-28-ayaneo/null-pass/raw-*.txt
 and results/2026-11-28-ayaneo/panel/score-bilinear.md (kit/panel_score.py's table).
@@ -171,6 +173,47 @@ def panel_tradeoff(game_ms=20.0):
     plt.close(fig)
 
 
+def hlxd_sweep(game_ms=20.0):
+    """The resolution x preset sweep of HLX DLSS (results/.../sweep/score-fsr1.md, kit/panel_score.py --filter fsr1)."""
+    path = os.path.join(RES, "sweep", "score-fsr1.md")
+    pts = []
+    for line in open(path, encoding="utf-8"):
+        f = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(f) < 8 or f[0] in ("target", "") or f[0].startswith("---"):
+            continue
+        out, preset = f[0].split(" ", 1)
+        if f[1] not in ("hlxd", "hlxd-full") or (f[1] == "hlxd-full" and preset != "UP"):
+            continue
+        try:
+            frac, ms, q = float(f[3]), float(f[4]), float(f[5])
+        except ValueError:
+            continue
+        pts.append((game_ms * frac + ms, q, out, preset + (" full" if f[1] == "hlxd-full" else ""), ms))
+    colors = {"1280x800": "#d62728", "1440x900": "#ff7f0e", "1680x1050": "#2ca02c", "1920x1200": "#1f77b4"}
+    markers = {"Q": "^", "B": "o", "P": "s", "UP": "v", "UP full": "x"}
+    fig, ax = plt.subplots(figsize=(12, 7))
+    for cost, q, out, preset, ms in pts:
+        ax.scatter(cost, q, s=70, color=colors[out], marker=markers[preset], edgecolor="k" if preset != "UP full" else None,
+                   zorder=3)
+        ax.annotate(f"{out.split('x')[1]}p {preset}", (cost, q), textcoords="offset points", xytext=(5, 3), fontsize=8)
+    front, best = [], -1.0
+    for cost, q, *_ in sorted(pts):
+        if q > best:
+            front.append((cost, q))
+            best = q
+    ax.step([c for c, _ in front], [q for _, q in front], where="post", color="#999999", lw=1, zorder=1)
+    for out, c in colors.items():
+        ax.scatter([], [], color=c, label=out)
+    ax.legend(title="output (scaled to 1920x1200 by gamescope FSR 1, sharpness 0.1)", fontsize=9, loc="lower right")
+    ax.set_xlabel(f"total GPU time per frame, ms (game at {game_ms:.0f} ms native 1200p, scaled by render pixels, + HLX DLSS)")
+    ax.set_ylabel("SSIM on the 1920x1200 panel x100 (worse of still and moving)")
+    ax.set_title("HLX DLSS (DeepReuse 1:4, NetworkResolution fast) by output size and preset on the Ayaneo 2's panel")
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "hlxd-sweep.png"), dpi=90)
+    plt.close(fig)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     rows = read_scores()
@@ -178,6 +221,8 @@ def main():
     time_per_target(rows)
     lt15_passes()
     panel_tradeoff()
+    if os.path.exists(os.path.join(RES, "sweep", "score-fsr1.md")):
+        hlxd_sweep()
     print("wrote", ", ".join(sorted(os.listdir(OUT))))
 
 
