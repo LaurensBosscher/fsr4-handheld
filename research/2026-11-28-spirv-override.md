@@ -64,7 +64,35 @@ The postpass is the largest single cost: about 55% of the frame at 800p and 45% 
 25%), the three network passes together (15-25%) and the small helper dispatches (7-10%). At Ultra Performance the
 prepass and network costs rise by 0.5-0.8 ms: the model runs on two frames in three there (the `upskip` variant's target).
 
+## What RADV makes of it (`RADV_DEBUG=shaderstats`, caches off)
+
+Raw: results/2026-11-28-ayaneo/opt-stats/console-stats.txt (601 compiles, 49 distinct). Pass names inferred from count
+and shape (4 postpass versions etc.):
+
+| Shader | Versions | Code | VGPRs | LDS | Waves/SIMD |
+|---|---:|---:|---:|---:|---:|
+| postpass | 4 | **88 KB** | 128 | 27 KB | 8 |
+| prepass / pass2 | 4 | 17-21 KB | 48-80 | 0 | 12-20 |
+| pass1 | 4 | 16-17 KB | **168** | 2 KB | **6** |
+
+No spills anywhere. The postpass is fully unrolled (1 loop, 5 808 `OpSDot` + 7 580 `OpIAdd` per thread in vkd3d's
+SPIR-V, against Decky's postpass: 24 loops, 428 `OpSDot`, subgroup shuffles): it carries the network's last layer with
+the weights inlined, and its 88 KB of code is nearly three times RDNA2's 32 KB instruction cache per WGP. pass1 is held at
+6 waves by 168 VGPRs.
+
+## `spirv-opt -O` on vkd3d's SPIR-V
+
+All 26 modules through `spirv-opt -O` (valid), two alternating cycles against plain lt15: no speed change (within
++-2%), and every picture changes (deterministically: both cycles give the same new hashes), so it reassociates or folds
+something vkd3d kept exact. Dropped.
+
 ## Next
 
-Port the per-frame-cost techniques (DeckyUpscaler's prepass/postpass rewrites, research/2026-11-28-decky-spirv.md) into
-these modules, class 1 (800p, 1080p) and class 2 (1200p), and time them with `VKD3D_SHADER_OVERRIDE` on the kit's `--run`.
+1. **Re-roll the postpass** (the 45-55% pass): its last network layer as a loop over the weights held in a constant array
+   (RADV places shader constant data next to the code and reads it with scalar loads, so the weights stay uniform per
+   wave: Decky's "weights per wave in scalar registers"), keeping lt15's skip rules as they are. Goal: code well under
+   32 KB, picture identical to lt15. Class 2 by substituting the class literals (research/2026-11-28-decky-spirv.md §5).
+2. **pass1 register pressure** (168 VGPRs, 6 waves).
+3. Decky's prepass layout (q4b: 64-lane groups over 8x4 blocks) on lt15's prepass.
+
+Time each with `VKD3D_SHADER_OVERRIDE` on the kit's `--run`; identical pictures expected for 1 and 2.
