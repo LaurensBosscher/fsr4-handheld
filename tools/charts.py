@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""charts.py: the README's charts from the committed results, into docs/img/.
+
+  quality-vs-time.png   per handheld target: SSIM against the native frame vs upscaler time, Pareto front marked
+  time-per-target.png   upscaler time per target and upscaler
+  lt15-passes.png       lt15's per-pass cost (empty-pass SPIR-V overrides)
+
+Inputs: results/2026-11-28-ayaneo/groundtruth/score.md (kit/score.py's table) and results/2026-11-28-ayaneo/null-pass/raw-*.txt.
+Needs matplotlib (the repo's tools venv: .cache/tools/venv/bin/python tools/charts.py).
+"""
+import collections
+import glob
+import os
+import statistics
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+RES = os.path.join(R, "results", "2026-11-28-ayaneo")
+OUT = os.path.join(R, "docs", "img")
+SIZES = ("1280x800", "1920x1080", "1920x1200")
+PRESETS = (("B", "Balanced"), ("P", "Performance"), ("UP", "Ultra Performance"))
+LABEL = {
+    "0-amd-fsr4": "FSR 4 (full)",
+    "lite-lossy": "FSR 4 Lite lt15",
+    "hlx": "HLX FSR 4",
+    "hlxd-fast": "HLX DLSS 1:4 + fast UP",
+    "hlxd-r14": "HLX DLSS 1:4 (full-res UP)",
+    "fsr31": "FSR 3.1",
+    "xess": "XeSS 2 (DP4a)",
+}
+COLOR = {
+    "0-amd-fsr4": "#444444", "lite-lossy": "#d62728", "hlx": "#ff7f0e", "hlxd-fast": "#1f77b4",
+    "hlxd-r14": "#9ecae1", "fsr31": "#2ca02c", "xess": "#9467bd",
+}
+
+
+def read_scores():
+    rows = collections.defaultdict(dict)
+    for line in open(os.path.join(RES, "groundtruth", "score.md"), encoding="utf-8"):
+        f = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(f) < 10 or f[0] in ("target", "") or f[0].startswith("---"):
+            continue
+        try:
+            rows[f[0]][f[1]] = (float(f[2]), float(f[3]), f[9] == "*")
+        except ValueError:
+            continue
+    return rows
+
+
+def quality_vs_time(rows):
+    fig, axes = plt.subplots(3, 3, figsize=(15, 12.5))
+    for i, size in enumerate(SIZES):
+        for j, (p, pname) in enumerate(PRESETS):
+            ax = axes[i][j]
+            pts = rows.get(f"{size} {p}", {})
+            front = sorted((ms, q) for s, (ms, q, par) in pts.items() if par)
+            if front:
+                ax.step([x for x, _ in front], [y for _, y in front], where="post", color="#bbbbbb", lw=1, zorder=1)
+            for s, (ms, q, par) in pts.items():
+                ax.scatter(ms, q, s=70 if par else 35, color=COLOR.get(s, "k"), edgecolor="k" if par else "none",
+                           zorder=3, label=LABEL.get(s, s))
+            ax.set_title(f"{size} {pname}", fontsize=11)
+            ax.set_xlabel("upscaler time, ms (15 W)")
+            ax.set_ylabel("SSIM vs native x100")
+            ax.grid(alpha=0.3)
+            ax.set_xlim(left=0)
+    h, l = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=4, fontsize=10, frameon=False)
+    fig.suptitle("Image quality vs upscaler time, Ayaneo 2 (Radeon 680M) at 15 W - up and left is better; outlined = Pareto front",
+                 fontsize=13)
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
+    fig.savefig(os.path.join(OUT, "quality-vs-time.png"), dpi=90)
+    plt.close(fig)
+
+
+def time_per_target(rows):
+    slots = [s for s in LABEL if any(s in rows.get(t, {}) for t in rows)]
+    targets = [f"{s} {p}" for s in SIZES for p, _ in PRESETS]
+    fig, ax = plt.subplots(figsize=(15, 5.5))
+    w = 0.8 / len(slots)
+    for k, s in enumerate(slots):
+        xs = [i + (k - (len(slots) - 1) / 2) * w for i in range(len(targets))]
+        ys = [rows.get(t, {}).get(s, (0, 0, 0))[0] for t in targets]
+        ax.bar(xs, ys, w, color=COLOR[s], label=LABEL[s])
+    ax.set_xticks(range(len(targets)))
+    ax.set_xticklabels([t.replace("1280x800", "800p").replace("1920x1080", "1080p").replace("1920x1200", "1200p")
+                        for t in targets])
+    ax.set_ylabel("upscaler time, ms per frame (15 W)")
+    ax.axhline(16.7, color="#999999", lw=0.8, ls="--")
+    ax.text(len(targets) - 0.5, 16.9, "a whole 60 fps frame", ha="right", fontsize=9, color="#666666")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend(ncol=4, fontsize=9, frameon=False, loc="upper left")
+    ax.set_title("Upscaler time per frame on the Ayaneo 2 at 15 W (lower is better)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "time-per-target.png"), dpi=90)
+    plt.close(fig)
+
+
+def lt15_passes():
+    t = collections.defaultdict(list)
+    for f in glob.glob(os.path.join(RES, "null-pass", "raw-*-*.txt")):
+        g = os.path.basename(f)[:-4].split("-", 2)[2]
+        for line in open(f, encoding="utf-8", errors="replace"):
+            p = line.split("|")
+            if p[0] == "R" and len(p) > 8:
+                t[(g, p[3])].append(float(p[7]))
+    # (label, the dump's group name, colour); the Lite network's passes are named pass1-3 in the shader dump
+    groups = (("postpass", "postpass", "#d62728"), ("prepass", "prepass", "#1f77b4"),
+              ("network pass 1", "pass1", "#ff7f0e"), ("network pass 2", "pass2", "#ffbb78"),
+              ("network pass 3", "pass3", "#fdd0a2"), ("helpers", "helpers", "#7f7f7f"))
+    targets = [f"{s} {p}" for s in SIZES for p, _ in PRESETS]
+    fig, ax = plt.subplots(figsize=(12, 5))
+    for i, tg in enumerate(targets):
+        base = statistics.median(t[("base", tg)])
+        cost = {g: max(0.0, base - statistics.median(t[(g, tg)])) for _, g, _ in groups}
+        scale = base / sum(cost.values())      # the empty-pass savings overlap a little: scaled to the frame
+        bottom = 0.0
+        for label, g, c in groups:
+            v = cost[g] * scale
+            ax.bar(i, v, 0.7, bottom=bottom, color=c, label=label if i == 0 else None)
+            bottom += v
+    ax.set_xticks(range(len(targets)))
+    ax.set_xticklabels([t.replace("1280x800", "800p").replace("1920x1080", "1080p").replace("1920x1200", "1200p")
+                        for t in targets])
+    ax.set_ylabel("ms per frame (15 W)")
+    ax.set_title("Where lt15's time goes, per pass (each pass emptied in turn through SPIR-V overrides)")
+    ax.legend(ncol=6, fontsize=9, frameon=False, loc="upper left")
+    ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, "lt15-passes.png"), dpi=90)
+    plt.close(fig)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    rows = read_scores()
+    quality_vs_time(rows)
+    time_per_target(rows)
+    lt15_passes()
+    print("wrote", ", ".join(sorted(os.listdir(OUT))))
+
+
+if __name__ == "__main__":
+    main()

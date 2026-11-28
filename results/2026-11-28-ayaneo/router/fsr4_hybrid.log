@@ -1,0 +1,28 @@
+create 1920x1200 (render up to 1920x1200), flags 0x21
+backend hlxd-r14: D:\fsr4-rkit\fsr4-hybrid\hlxd-r14\helixsr.dll (NGX)
+route 1920x1200 <- 1130x706 (class 2, mode 0): hlxd-r14
+NGX feature 1130x706 -> 1920x1200, DLSS flags 0x43
+create 1920x1200 (render up to 1920x1200), flags 0x21
+route 1920x1200 <- 1130x706 (class 2, mode 0): hlxd-r14
+NGX feature 1130x706 -> 1920x1200, DLSS flags 0x43
+create 1920x1200 (render up to 1920x1200), flags 0x21
+route 1920x1200 <- 960x600 (class 2, mode 1): hlxd-r14
+NGX feature 960x600 -> 1920x1200, DLSS flags 0x43
+create 1920x1200 (render up to 1920x1200), flags 0x21
+route 1920x1200 <- 960x600 (class 2, mode 1): hlxd-r14
+NGX feature 960x600 -> 1920x1200, DLSS flags 0x43
+create 1920x1200 (render up to 1920x1200), flags 0x21
+route 1920x1200 <- 640x400 (class 2, mode 2): hlxd-r14
+NGX feature 640x400 -> 1920x1200, DLSS flags 0x43
+create 1920x1200 (render up to 1920x1200), flags 0x21
+route 1920x1200 <- 640x400 (class 2, mode 2): hlxd-r14
+NGX feature 640x400 -> 1920x1200, DLSS flags 0x43
+create 1920x1080 (render up to 1920x1080), flags 0x21
+route 1920x1080 <- 1130x636 (class 1, mode 0): hlxd-r14
+NGX feature 1130x636 -> 1920x1080, DLSS flags 0x43
+create 1920x1080 (render up to 1920x1080), flags 0x21
+route 1920x1080 <- 1130x636 (class 1, mode 0): hlxd-r14
+NGX feature 1130x636 -> 1920x1080, DLSS flags 0x43
+create 1920x1080 (render up to 1920x1080), flags 0x21
+route 1920x1080 <- 960x540 (class 1, mode 1): hlxd-r14
+NGX feature 96amd_fidelityfx_loader_dx12.dll
