@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""panel_score.py <kit folder> [--filter bilinear|lanczos] [--panel WxH]
+"""panel_score.py <kit folder> [--filter bilinear|lanczos|fsr1] [--panel WxH]
+                  [--sharpness STOPS] [--half]
 
 Panel comparison from a kit run made with `--panel 1920x1200 --panel-targets --save-pictures`.
 For every target/slot: scale the saved output PNG to the panel with gamescope's default filter
-(bilinear) or lanczos, align it to the panel-size native truth by phase correlation + Fourier
-shift, and score SSIM (luma, Gaussian 11x11 sigma 1.5, worse of still/moving), exactly as
-kit/score.py does. 800p targets use panel-native-*.png from `tools/native_ref.py --panel`
-(generated here if absent). The no-upscaler baseline is the 1280x800 native frame scaled to the
-panel the same way.
+(bilinear), lanczos, or `fsr1` (gamescope's --filter fsr: EASU then RCAS, see kit/fsr1.py),
+align it to the panel-size native truth by phase correlation + Fourier shift, and score SSIM
+(luma, Gaussian 11x11 sigma 1.5, worse of still/moving), exactly as kit/score.py does. 800p
+targets use panel-native-*.png from `tools/native_ref.py --panel` (generated here if absent).
+The no-upscaler baseline is the 1280x800 native frame scaled to the panel the same way.
+
+--sharpness is RCAS's sharpness in stops (default 0.1: GAMESCOPE_FSR_SHARPNESS=1, the value
+measured on the Ayaneo 2; gamescope's own default is 2 = 0.2 stops, main.cpp:319). --half runs
+the FP16 EASU (cs_easu_fp16.comp), which gamescope selects on GPUs with shaderFloat16.
+Frames already at panel size are left untouched: gamescope runs no FSR at 1:1
+(steamcompmgr.cpp:3382-3384).
 
 Cost model: total_ms = game_ms_native1200 * render_px/panel_px + upscaler_ms for game_ms 10/20/30.
 """
@@ -21,6 +28,9 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fsr1  # noqa: E402  (kit/fsr1.py, the FSR 1 port)
+
 TARGETS = ["1280x800 Q", "1280x800 B", "1280x800 P", "1280x800 UP",
            "1440x900 Q", "1440x900 B", "1440x900 P", "1440x900 UP",
            "1680x1050 Q", "1680x1050 B", "1680x1050 P", "1680x1050 UP",
@@ -28,6 +38,20 @@ TARGETS = ["1280x800 Q", "1280x800 B", "1280x800 P", "1280x800 UP",
            "1280x800 native"]
 SCENES = ("still", "moving")
 FILTERS = {"bilinear": Image.BILINEAR, "lanczos": Image.LANCZOS}
+
+
+def scale_to_panel(img, panel, filt, sharpness=0.1, half=False):
+    """Scale a saved output to the panel the way gamescope would.
+
+    fsr1: EASU + RCAS (kit/fsr1.py).  Frames already at panel size are returned unchanged: with
+    no scaling gamescope does not use FSR at all (steamcompmgr.cpp:3382-3384).
+    """
+    if img.size == panel:
+        return img
+    if filt == "fsr1":
+        return Image.fromarray(fsr1.upscale_uint8(np.asarray(img.convert("RGB")), (panel[1], panel[0]),
+                                                  sharpness=sharpness, half=half))
+    return img.resize(panel, FILTERS[filt])
 
 
 def safe(s):
@@ -42,9 +66,13 @@ def find(folder, name):
     return os.path.join(folder, name)
 
 
-def luma(path):
-    a = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0
+def luma_array(rgb):
+    a = np.asarray(rgb, dtype=np.float64) / 255.0
     return a @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def luma(path):
+    return luma_array(Image.open(path).convert("RGB"))
 
 
 def offset(x, y, reach=3):
@@ -118,11 +146,17 @@ def main():
     kit = args.pop(0)
     filt = "bilinear"
     panel = (1920, 1200)
+    sharpness = 0.1
+    half = False
     tool = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "native_ref.py")
     while args:
         a = args.pop(0)
         if a == "--filter":
             filt = args.pop(0).lower()
+        elif a == "--sharpness":
+            sharpness = float(args.pop(0))
+        elif a == "--half":
+            half = True
         elif a == "--panel":
             w, h = args.pop(0).lower().split("x")
             panel = (int(w), int(h))
@@ -130,8 +164,8 @@ def main():
             tool = args.pop(0)
         else:
             sys.exit(f"unknown option {a}\n{__doc__}")
-    if filt not in FILTERS:
-        sys.exit(f"--filter must be one of {list(FILTERS)}")
+    if filt not in FILTERS and filt != "fsr1":
+        sys.exit(f"--filter must be one of {list(FILTERS) + ['fsr1']}")
     ensure_panel_native(kit, panel, tool)
     times, render, slots = read_raw(kit)
     pics = os.path.join(kit, "pictures")
@@ -155,11 +189,8 @@ def main():
                     q = []
                     break
                 x = luma(nat)
-                img = Image.open(cand).convert("RGB")
-                if img.size != (panel[0], panel[1]):
-                    img = img.resize((panel[0], panel[1]), FILTERS[filt])
-                img.save("/tmp/_panel_cand.png")
-                y = luma("/tmp/_panel_cand.png")
+                img = scale_to_panel(Image.open(cand).convert("RGB"), panel, filt, sharpness, half)
+                y = luma_array(img)
                 dy, dx = offset(x, y)
                 q.append(ssim(x, shifted(y, dy, dx)))
             if q:
@@ -173,10 +204,9 @@ def main():
             if not os.path.exists(nat):
                 q = []
                 break
-            img = Image.open(nat).convert("RGB").resize((panel[0], panel[1]), FILTERS[filt])
-            img.save("/tmp/_panel_base.png")
+            img = scale_to_panel(Image.open(nat).convert("RGB"), panel, filt, sharpness, half)
             x = luma(find(base_dir, "panel-native-%s.png" % sc))
-            y = luma("/tmp/_panel_base.png")
+            y = luma_array(img)
             dy, dx = offset(x, y)
             q.append(ssim(x, shifted(y, dy, dx)))
         if q:
@@ -191,6 +221,8 @@ def main():
     for tgt, slot, rend, frac, ms, q, par in rows:
         totals = "/".join(f"{g * frac + ms:.1f}" for g in (10, 20, 30))
         print(f"| {tgt} | {slot} | {rend} | {frac:.2f} | {ms:.2f} | {q:.1f} | {totals} | {'*' if par else ''} |")
+    if filt == "fsr1":
+        filt = f"fsr1 (RCAS {sharpness:g} stops, {'FP16' if half else 'FP32'} EASU)"
     print("\nSSIM is x100 against the panel native truth after sub-pixel alignment; higher is better. "
           f"Filter: {filt}. total_ms = game_ms_1200 * render/panel + upscaler_ms.")
 
