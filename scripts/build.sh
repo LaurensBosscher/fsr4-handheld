@@ -12,7 +12,8 @@ cc -std=c11 -O1 -Wall -Wextra -o "$R/build/router/test_core" "$R/router/src/test
 "$R/build/router/test_core" | tail -1
 
 "$MINGW_BIN/x86_64-w64-mingw32-clang" -std=c11 -O2 -Wall -Wextra -shared -I"$F" -I"$R/router/src" \
-    "$R/router/src/fsr4_hybrid.c" "$R/router/src/hybrid_core.c" -o "$R/build/router/amd_fidelityfx_upscaler_dx12.dll" -static-libgcc
+    "$R/router/src/fsr4_hybrid.c" "$R/router/src/hybrid_core.c" "$R/router/src/ngx_backend.c" \
+    -o "$R/build/router/amd_fidelityfx_upscaler_dx12.dll" -static-libgcc
 echo "built build/router/amd_fidelityfx_upscaler_dx12.dll"
 
 MINGW_BIN=$MINGW_BIN "$R/build/timing-kit/build.sh"

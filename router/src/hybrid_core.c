@@ -91,14 +91,21 @@ int hyb_load_text(struct hyb_table* t, const char* text, int* badline) {
         char* val = trim(eq + 1);
         if (!*key || !*val) { if (badline) *badline = line_no; return -1; }
         if (sec == SEC_BACKENDS) {
-            if (strpbrk(key, " \\/:") || strpbrk(val, "\"") || !strcmp(val, ".") || !strncmp(val, "..", 2)) { if (badline) *badline = line_no; return -1; }
+            int kind = HYB_BACKEND_FFX;
+            const char* folder = val;
+            if (!strncmp(val, "ngx:", 4)) { kind = HYB_BACKEND_NGX; folder = val + 4; }
+            if (!*folder || strpbrk(key, " \\/:") || strpbrk(folder, "\"") || !strcmp(folder, ".") || !strncmp(folder, "..", 2)) {
+                if (badline) *badline = line_no;
+                return -1;
+            }
             int i = backend_of(t, key);
             if (i < 0) {
                 if (t->nbackends == HYB_MAX_BACKENDS) { if (badline) *badline = line_no; return -1; }
                 i = t->nbackends++;
                 copy_field(t->backends[i].name, sizeof(t->backends[i].name), key);
             }
-            copy_field(t->backends[i].folder, sizeof(t->backends[i].folder), val);
+            copy_field(t->backends[i].folder, sizeof(t->backends[i].folder), folder);
+            t->backends[i].kind = kind;
         } else if (sec == SEC_ROUTES) {
             const int b = backend_of(t, val);
             if (b < 0) { if (badline) *badline = line_no; return -1; }      // a route to a backend [backends] does not list

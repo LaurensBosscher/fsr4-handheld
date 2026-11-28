@@ -3,8 +3,9 @@
 //
 // It runs the game's FSR 4 through the backend DLL that wins at the frame's target, chosen from fsr4_hybrid.ini next to this file:
 // output size class (a 1200p, 1080p or 800p screen) and preset (Balanced, Performance, Ultra Performance). Each backend is a folder
-// that holds an amd_fidelityfx_upscaler_dx12.dll of its own (an override build, HLX FSR 4, ...). One backend's context is created per
-// router context the first time that backend is needed, and every call goes to it from then on.
+// that holds an amd_fidelityfx_upscaler_dx12.dll of its own (an override build, HLX FSR 4, ...), or an NGX backend: a folder that
+// holds HLX DLSS's helixsr.dll, whose FSR frames are translated to NVIDIA's NGX API (see ngx_backend.c). One backend's context is
+// created per router context the first time that backend is needed, and every call goes to it from then on.
 //
 // This file only forwards; which backend a frame goes to is decided by hybrid_core.c, which is tested on its own (test_core.c).
 //
@@ -23,6 +24,7 @@
 #include <string.h>
 
 #include "hybrid_core.h"
+#include "ngx_backend.h"
 
 #define HYBRID_VERSION_ID 0x0000000034485942ull      // "HYB4": what a query of this DLL's versions reports
 #define HYBRID_VERSION_NAME "4.1.2-hybrid"
@@ -31,7 +33,8 @@
 struct backend_mod {
     HMODULE mod;
     ffxFunctions fn;
-    int state;      // 0: not loaded, 1: loaded, -1: could not be loaded (or not an FSR upscaler)
+    struct ngx_dll* ngx;      // an NGX backend's helixsr.dll entry points (mod and fn stay empty for it)
+    int state;      // 0: not loaded, 1: loaded, -1: could not be loaded (or not an FSR upscaler / an NGX DLL)
 };
 
 struct router_ctx {
@@ -42,8 +45,11 @@ struct router_ctx {
     bool have_ov;
     const ffxAllocationCallbacks* memCb;
     ffxContext inner[HYB_MAX_BACKENDS];
+    struct ngx_target* ngx[HYB_MAX_BACKENDS];      // an NGX backend's DLSS feature, made at its first dispatch
     int failed[HYB_MAX_BACKENDS];      // 1: this backend could not make the context here (not tried again)
     int want_noted[HYB_MAX_BACKENDS];  // 1: the log already says this backend cannot run here
+    int cfg_noted[HYB_MAX_BACKENDS];   // 1: the log already says an NGX backend has no ffxConfigure
+    int aux_noted;                     // 1: the log already says a helper dispatch has no FidelityFX backend
     int last;         // the backend the last dispatch went to: -1 until the first
     int last_want;    // the table's backend for that dispatch: -1 when the table has none
 };
@@ -80,6 +86,8 @@ static void Log(const char* fmt, ...) {
     FILE* f = fopen(path, "a");
     if (f) { fprintf(f, "%s\n", line); fclose(f); }
 }
+
+static void NgxLog(const char* line) { Log("%s", line); }
 
 // the ini's text (FSR4_HYBRID_INI, else fsr4_hybrid.ini next to this DLL); NULL if there is none
 static char* ReadIni(void) {
@@ -126,9 +134,10 @@ static void Startup(void) {
 
 static const char* BackendName(int i) { return i >= 0 && i < g_table.nbackends ? g_table.backends[i].name : "?"; }
 
-// the backend's folder: the ini's, relative to this DLL's folder
+// the backend's DLL: the ini's folder relative to this DLL's folder, and the leaf its kind loads
 static void BackendPath(int i, char* path, size_t n) {
-    snprintf(path, n, "%s%s\\amd_fidelityfx_upscaler_dx12.dll", g_dir, g_table.backends[i].folder);
+    const char* leaf = g_table.backends[i].kind == HYB_BACKEND_NGX ? "helixsr.dll" : "amd_fidelityfx_upscaler_dx12.dll";
+    snprintf(path, n, "%s%s\\%s", g_dir, g_table.backends[i].folder, leaf);
 }
 
 // loads a backend's DLL and its entry points; 1 when it can be called
@@ -137,6 +146,14 @@ static int LoadBackend(int i) {
     if (b->state) return b->state > 0;
     char path[MAX_PATH];
     BackendPath(i, path, sizeof(path));
+    if (g_table.backends[i].kind == HYB_BACKEND_NGX) {
+        char err[256];
+        b->ngx = ngx_load(path, err, sizeof(err));
+        if (!b->ngx) { b->state = -1; Log("backend %s: %s", BackendName(i), err); return 0; }
+        b->state = 1;
+        Log("backend %s: %s (NGX)", BackendName(i), path);
+        return 1;
+    }
     b->mod = LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!b->mod) { b->state = -1; Log("backend %s: %s could not be loaded (error %lu)", BackendName(i), path, GetLastError()); return 0; }
     char self[MAX_PATH], loaded[MAX_PATH];
@@ -181,6 +198,10 @@ static int BackendKnowsVersion(int i, void* device, uint64_t id, const char** na
 // a backend's version of the game's context; -1 when it cannot be created on this device (not tried again for this context)
 static int EnsureInner(struct router_ctx* c, int i) {
     if (i < 0 || i >= g_table.nbackends) return -1;
+    if (g_table.backends[i].kind == HYB_BACKEND_NGX) {      // no FFX context: the DLSS feature waits for a command list
+        if (!LoadBackend(i)) { c->failed[i] = 1; return -1; }
+        return i;
+    }
     if (c->inner[i]) return i;
     if (c->failed[i]) return -1;
     if (!LoadBackend(i)) { c->failed[i] = 1; return -1; }
@@ -258,8 +279,10 @@ FFX_API_ENTRY ffxReturnCode_t ffxCreateContext(ffxContext* context, ffxCreateCon
 FFX_API_ENTRY ffxReturnCode_t ffxDestroyContext(ffxContext* context, const ffxAllocationCallbacks* memCb) {
     if (!context || !*context) return FFX_API_RETURN_ERROR_PARAMETER;
     struct router_ctx* c = *context;
-    for (int i = 0; i < HYB_MAX_BACKENDS; ++i)
+    for (int i = 0; i < HYB_MAX_BACKENDS; ++i) {
+        if (c->ngx[i]) { ngx_target_free(c->ngx[i], NgxLog); c->ngx[i] = NULL; }
         if (c->inner[i]) { g_mod[i].fn.DestroyContext(&c->inner[i], memCb); c->inner[i] = NULL; }
+    }
     free(c);
     *context = NULL;
     return FFX_API_RETURN_OK;
@@ -267,9 +290,9 @@ FFX_API_ENTRY ffxReturnCode_t ffxDestroyContext(ffxContext* context, const ffxAl
 
 FFX_API_ENTRY ffxReturnCode_t ffxConfigure(ffxContext* context, const ffxConfigureDescHeader* desc) {
     Startup();
-    if (!context) {      // a global setting (the debug level): the first backend that works takes it
+    if (!context) {      // a global setting (the debug level): the first FidelityFX backend that works takes it
         for (int i = 0; i < g_table.nbackends; ++i)
-            if (LoadBackend(i)) return g_mod[i].fn.Configure(NULL, desc);
+            if (g_table.backends[i].kind == HYB_BACKEND_FFX && LoadBackend(i)) return g_mod[i].fn.Configure(NULL, desc);
         return FFX_API_RETURN_OK;
     }
     if (!*context) return FFX_API_RETURN_ERROR_PARAMETER;
@@ -277,7 +300,15 @@ FFX_API_ENTRY ffxReturnCode_t ffxConfigure(ffxContext* context, const ffxConfigu
     EnterCriticalSection(&g_lock);
     const int b = c->last >= 0 ? c->last : Choose(c, c->up.maxUpscaleSize.width, c->up.maxUpscaleSize.height, c->up.maxRenderSize.width, NULL);
     LeaveCriticalSection(&g_lock);
-    if (b < 0 || !c->inner[b]) return FFX_API_RETURN_OK;
+    if (b < 0) return FFX_API_RETURN_OK;
+    if (g_table.backends[b].kind == HYB_BACKEND_NGX) {
+        if (!c->cfg_noted[b]) {
+            c->cfg_noted[b] = 1;
+            Log("%s is an NGX backend: ffxConfigure has no NGX equivalent, the setting is not applied", BackendName(b));
+        }
+        return FFX_API_RETURN_OK;
+    }
+    if (!c->inner[b]) return FFX_API_RETURN_OK;
     return g_mod[b].fn.Configure(&c->inner[b], desc);
 }
 
@@ -300,6 +331,12 @@ FFX_API_ENTRY ffxReturnCode_t ffxQuery(ffxContext* context, ffxQueryDescHeader* 
         EnterCriticalSection(&g_lock);
         const int b = c->last;
         LeaveCriticalSection(&g_lock);
+        if (b >= 0 && g_table.backends[b].kind == HYB_BACKEND_NGX) {
+            struct ffxQueryGetProviderVersion* out = (struct ffxQueryGetProviderVersion*)desc;
+            out->versionId = NGX_VERSION_ID;
+            out->versionName = NGX_VERSION_NAME;
+            return FFX_API_RETURN_OK;
+        }
         if (b >= 0 && c->inner[b]) {      // once a backend ran: its own name ("4.1.2l-lossy", "HLX FSR 4 ...")
             struct ffxQueryGetProviderVersion pv = {0};
             pv.header.type = FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
@@ -316,7 +353,7 @@ FFX_API_ENTRY ffxReturnCode_t ffxQuery(ffxContext* context, ffxQueryDescHeader* 
         return FFX_API_RETURN_OK;
     }
     // the rest (render size for a quality mode, jitter steps and offsets, memory use): a backend answers, the active one if there is
-    // one, else any that loads (the kit asks before the first frame)
+    // one, else any that loads (the kit asks before the first frame). An NGX backend answers the FSR helper queries itself.
     int b = -1;
     if (context && *context) {
         struct router_ctx* c = *context;
@@ -324,10 +361,21 @@ FFX_API_ENTRY ffxReturnCode_t ffxQuery(ffxContext* context, ffxQueryDescHeader* 
         b = c->last;
         if (b < 0) b = Choose(c, c->up.maxUpscaleSize.width, c->up.maxUpscaleSize.height, c->up.maxRenderSize.width, NULL);
         LeaveCriticalSection(&g_lock);
-        if (b >= 0) return g_mod[b].fn.Query(&c->inner[b], desc);
+        if (b >= 0) {
+            if (g_table.backends[b].kind == HYB_BACKEND_NGX) {
+                if (ngx_query(desc)) return FFX_API_RETURN_OK;
+            } else if (c->inner[b]) {
+                return g_mod[b].fn.Query(&c->inner[b], desc);
+            }
+        }
     }
-    for (int i = 0; i < g_table.nbackends; ++i)
+    for (int i = 0; i < g_table.nbackends; ++i) {
+        if (g_table.backends[i].kind == HYB_BACKEND_NGX) {
+            if (ngx_query(desc)) return FFX_API_RETURN_OK;
+            continue;
+        }
         if (LoadBackend(i)) return g_mod[i].fn.Query(NULL, desc);
+    }
     return FFX_API_RETURN_ERROR;
 }
 
@@ -335,9 +383,18 @@ FFX_API_ENTRY ffxReturnCode_t ffxDispatch(ffxContext* context, const ffxDispatch
     Startup();
     if (!context || !*context || !desc) return FFX_API_RETURN_ERROR_PARAMETER;
     struct router_ctx* c = *context;
-    if (desc->type != FFX_API_DISPATCH_DESC_TYPE_UPSCALE) {      // the reactive mask: the frame's backend makes it
+    if (desc->type != FFX_API_DISPATCH_DESC_TYPE_UPSCALE) {      // the reactive mask: a FidelityFX backend makes it
         EnterCriticalSection(&g_lock);
-        const int b = c->last >= 0 ? c->last : Choose(c, c->up.maxUpscaleSize.width, c->up.maxUpscaleSize.height, c->up.maxRenderSize.width, NULL);
+        int b = c->last >= 0 ? c->last : Choose(c, c->up.maxUpscaleSize.width, c->up.maxUpscaleSize.height, c->up.maxRenderSize.width, NULL);
+        if (b >= 0 && g_table.backends[b].kind == HYB_BACKEND_NGX) {      // NGX has no reactive-mask pass: any FSR backend
+            b = -1;
+            for (int i = 0; i < g_table.nbackends; ++i)
+                if (g_table.backends[i].kind == HYB_BACKEND_FFX && EnsureInner(c, i) >= 0) { b = i; break; }
+            if (b < 0 && !c->aux_noted) {
+                c->aux_noted = 1;
+                Log("a dispatch of type 0x%llx needs a FidelityFX backend: none could run here", (unsigned long long)desc->type);
+            }
+        }
         LeaveCriticalSection(&g_lock);
         if (b < 0) return FFX_API_RETURN_ERROR;
         return g_mod[b].fn.Dispatch(&c->inner[b], desc);
@@ -346,7 +403,8 @@ FFX_API_ENTRY ffxReturnCode_t ffxDispatch(ffxContext* context, const ffxDispatch
     int b = c->last;
     bool switched = false;
     // the usual frame is the last one's target: the route is looked up only when it could have changed
-    if (b < 0 || !c->inner[b] || (g_table_ok == 1 && Desired(d->upscaleSize.width, d->upscaleSize.height, d->renderSize.width) != c->last_want)) {
+    const bool no_ctx = b < 0 || (b >= 0 && (g_table.backends[b].kind == HYB_BACKEND_NGX ? c->ngx[b] == NULL : c->inner[b] == NULL));
+    if (no_ctx || (g_table_ok == 1 && Desired(d->upscaleSize.width, d->upscaleSize.height, d->renderSize.width) != c->last_want)) {
         int want = -1;
         EnterCriticalSection(&g_lock);
         b = Choose(c, d->upscaleSize.width, d->upscaleSize.height, d->renderSize.width, &want);
@@ -364,6 +422,28 @@ FFX_API_ENTRY ffxReturnCode_t ffxDispatch(ffxContext* context, const ffxDispatch
     if (switched) {
         c->last = b;      // another backend's history is not this one's
         d->reset = true;
+    }
+    if (g_table.backends[b].kind == HYB_BACKEND_NGX) {
+        unsigned ow = d->upscaleSize.width, oh = d->upscaleSize.height;
+        if (!ow || !oh) { ow = c->up.maxUpscaleSize.width; oh = c->up.maxUpscaleSize.height; }
+        EnterCriticalSection(&g_lock);
+        const int rc = ngx_dispatch(g_mod[b].ngx, &c->ngx[b], d, ow, oh, c->up.maxRenderSize.width, c->up.maxRenderSize.height,
+                                    c->up.flags, c->be.device, NgxLog);
+        if (rc != 0) c->failed[b] = 1;
+        LeaveCriticalSection(&g_lock);
+        if (rc == 0) return FFX_API_RETURN_OK;
+        d->reset = true;
+        Log("route %ux%u <- %ux%u: %s could not run the frame here", d->upscaleSize.width, d->upscaleSize.height,
+            d->renderSize.width, d->renderSize.height, BackendName(b));
+        int fb = -1;
+        EnterCriticalSection(&g_lock);
+        for (int i = 0; i < g_table.nbackends; ++i)
+            if (i != b && g_table.backends[i].kind == HYB_BACKEND_FFX && EnsureInner(c, i) >= 0) { fb = i; break; }
+        LeaveCriticalSection(&g_lock);
+        if (fb < 0) return FFX_API_RETURN_ERROR;
+        c->last = fb;
+        c->last_want = -1;      // the next frame looks the route up again
+        return g_mod[fb].fn.Dispatch(&c->inner[fb], desc);
     }
     return g_mod[b].fn.Dispatch(&c->inner[b], desc);
 }

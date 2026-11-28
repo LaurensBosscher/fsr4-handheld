@@ -17,6 +17,7 @@ static const char* ini =
     "lite-lossy = 4.1.2l-lossy\n"
     "full      = full\n"
     "hlx       = hlx-fsr4\n"
+    "hlxd-r14  = ngx:fsr4-hybrid\\hlxd-r14\n"
     "\n"
     "[routes]\n"
     " 800-B  = lite-lossy\n"
@@ -46,7 +47,10 @@ int main(void) {
     struct hyb_table t;
     int badline = 0;
     CHECK(hyb_load_text(&t, ini, &badline) == 0);
-    CHECK(t.nbackends == 4);
+    CHECK(t.nbackends == 5);
+    CHECK(t.backends[4].kind == HYB_BACKEND_NGX);
+    CHECK(!strcmp(t.backends[4].folder, "fsr4-hybrid\\hlxd-r14"));
+    CHECK(t.backends[0].kind == HYB_BACKEND_FFX);
     printf("%-10s %-5s %-6s -> %s\n", "output", "class", "mode", "backend");
     for (size_t i = 0; i < sizeof(targets) / sizeof(*targets); ++i) {
         const double ratio = (double)targets[i].ow / (double)targets[i].rw;      // upscale width / render width, as the game passes them
@@ -79,6 +83,20 @@ int main(void) {
         CHECK(hyb_mode_from_ratio(2560.0 / 1280.0) == HYB_P);
         CHECK(hyb_mode_from_ratio(3.0) == HYB_UP);                 // Ultra Performance
         CHECK(hyb_mode_from_ratio(1280.0 / 428.0) == HYB_UP);
+    }
+    // an "ngx:" backend line selects the NGX kind and keeps the folder after the prefix; a route can name it
+    {
+        struct hyb_table g;
+        CHECK(hyb_load_text(&g, "[backends]\nhlxd-r14 = ngx:fsr4-hybrid\\hlxd-r14\nlite = lite\n[routes]\n1080-B = hlxd-r14\ndefault = lite\n", &badline) == 0);
+        CHECK(g.nbackends == 2);
+        CHECK(g.backends[0].kind == HYB_BACKEND_NGX);
+        CHECK(!strcmp(g.backends[0].folder, "fsr4-hybrid\\hlxd-r14"));
+        CHECK(g.backends[1].kind == HYB_BACKEND_FFX);
+        CHECK(hyb_pick(&g, HYB_CLASS_1080, HYB_B) == 0);
+        CHECK(hyb_pick(&g, HYB_CLASS_800, HYB_P) == 1);
+        CHECK(hyb_load_text(&g, "[backends]\nx = ngx:\n", &badline) != 0);          // an empty folder
+        CHECK(hyb_load_text(&g, "[backends]\nx = ngx:..\\y\n", &badline) != 0);     // a folder that leaves the upscaler's
+        CHECK(hyb_load_text(&g, "[backends]\nx = ngx:\"a\"\n", &badline) != 0);     // a quoted folder
     }
     // a class with no line falls back; no line and no default: nothing
     {

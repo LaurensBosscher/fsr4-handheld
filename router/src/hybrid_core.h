@@ -2,7 +2,9 @@
 // hybrid_core.h: the routing decision of the hybrid FSR 4 upscaler, on its own (no Windows calls), so it can be tested natively.
 //
 // The routing table comes from fsr4_hybrid.ini next to the upscaler:
-//   [backends]              one line per backend DLL folder: <name> = <folder> (the folder holds amd_fidelityfx_upscaler_dx12.dll)
+//   [backends]              one line per backend: <name> = <folder>, or <name> = ngx:<folder>
+//                           <folder> (relative to the upscaler's folder) holds amd_fidelityfx_upscaler_dx12.dll, or for
+//                           "ngx:" its helixsr.dll and helixsr.ini (an NGX/DLSS backend, driven through NVIDIA's NGX API)
 //   [routes]                <output class>-<mode> = <backend name>; classes 800, 1080, 1200; modes B (Balanced), P (Performance), UP
 //   [routes] default = <backend name>     every output class and mode without a line of its own
 #ifndef HYBRID_CORE_H
@@ -14,10 +16,12 @@
 
 enum { HYB_B = 0, HYB_P = 1, HYB_UP = 2, HYB_MODES = 3 };
 enum { HYB_CLASS_800 = 0, HYB_CLASS_1080 = 1, HYB_CLASS_1200 = 2, HYB_CLASSES = 3, HYB_CLASS_NONE = -1 };
+enum { HYB_BACKEND_FFX = 0, HYB_BACKEND_NGX = 1 };      // the folder holds amd_fidelityfx_upscaler_dx12.dll or helixsr.dll
 
 struct hyb_backend {
     char name[HYB_NAME];
     char folder[HYB_PATH];      // as written in the ini, relative to the upscaler's folder
+    int kind;                   // HYB_BACKEND_FFX or HYB_BACKEND_NGX
 };
 
 struct hyb_table {
