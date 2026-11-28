@@ -16,7 +16,7 @@ diff -r a/timing-kit/build.sh b/timing-kit/build.sh
  done
 diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 --- a/timing-kit/windows/fsr4time.c	2026-11-28 13:26:47.821728164 +0100
-+++ b/timing-kit/windows/fsr4time.c	2026-11-28 13:40:46.644057291 +0100
++++ b/timing-kit/windows/fsr4time.c	2026-11-28 14:12:55.307728923 +0100
 @@ -82,6 +82,7 @@
  #define RUN_LIMIT_FLOOR 2
  

@@ -90,3 +90,37 @@ ssh -t lbosscher@192.168.1.115 'cd ~/xkit && PASSES="base" MINUTES=40 bash run-a
 ```
 
 Without `--save-pictures` the G lines are still produced; the flag only adds the PNGs.
+
+## Alignment investigation (2026-11-28, device PNGs)
+
+The device run showed the native frame about 0.4 px left/up of full FSR 4. The analytic derivation from the kit's own
+generator does **not** give 0.4:
+
+- Input texel `x` stores `World((x+0.5-jx)/sx - 0.5 + vx*p)`, i.e. render texel centre `x+0.5` is scene coordinate
+  `(x+0.5)/sx - 0.5`.
+- FSR maps output pixel centre `X+0.5` to render centre `(X+0.5)*sx`; substituting gives scene `X + vx*p` (jitter removed by
+  the upscaler). So the analytic native is exactly `World(X + vx*p, Y + vy*p)`, which is what the kit already emits.
+- The moving scene's phase is current-frame `p = 239 % phases`; `p-1` would move it by a whole 12/6 px, so the phase and
+  motion-vector sign are right.
+
+Why measurement says 0.4: `World()` quantises its texture and lines to integer coordinates (`(uint32_t)(wx/6)`,
+`(uint32_t)wx % 24`, ...). A point sample at a fractional coordinate therefore snaps features by 0 or 1 whole pixel; there is
+no coordinate `X+d` that moves the quantised image by 0.4 px. Measured on `/tmp/xk` with `skimage.registration.phase_cross_correlation`
+(upsample 100, 192-px period unwrapped), see `tools/native_ref.py`:
+
+| native | still dx,dy | still SSIM | moving dx,dy | moving SSIM |
+|---|---|---|---|---|
+| current `World(X,Y)` | -0.34, -0.34 | 0.825 | -0.49, -0.32 | 0.819 |
+| `World(X+0.5,Y+0.5)` (pixel-centre candidate) | -0.62, -0.61 | 0.642 | -0.73, -0.57 | 0.628 |
+| `World(X-0.5,Y-0.5)` | +0.38, +0.33 | 0.832 | +0.27, +0.41 | 0.855 |
+| bilinear `X-0.4` (forbidden calibration) | ~+0.12, +0.08 | (blurred) | ~+0.05, +0.15 | (blurred) |
+
+`tools/native_ref.py <kit folder>` is a faithful stdlib-only port of `World`/`Half`/LUT, using one 192x192 tile. On the device
+PNGs it reproduces the kit's `native-still.png` and `native-moving.png` **bit for bit** (mean abs difference 0, max 0) for
+1280x800 B. It takes `--shift DX,DY` for experiments and `--out`/`--only`; default is the current analytic convention.
+
+Conclusion `[INFERENCE]`: the 0.4 px is FSR 4's filter/quantisation bias against this pixel-quantised synthetic scene, not a
+native pixel-centre or motion-phase error. Getting the phase residual under 0.1 requires either (a) bilinear/area resampling
+of native (blurs the truth and makes FSR 4 the reference again, rejected), or (b) making `World()` continuous and regenerating
+*all* inputs and outputs (invalidates the current device data). Neither is a safe scoring-time fix. Recommendation: keep the
+analytic native, report the 0.4 px as a known FSR 4 bias, or make `World()` continuous in a future kit and rerun every slot.
