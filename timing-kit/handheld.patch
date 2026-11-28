@@ -16,7 +16,7 @@ diff -r a/timing-kit/build.sh b/timing-kit/build.sh
  done
 diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 --- a/timing-kit/windows/fsr4time.c	2026-11-28 13:26:47.821728164 +0100
-+++ b/timing-kit/windows/fsr4time.c	2026-11-28 15:18:21.048312463 +0100
++++ b/timing-kit/windows/fsr4time.c	2026-11-28 15:38:36.401855275 +0100
 @@ -82,6 +82,17 @@
  #define RUN_LIMIT_FLOOR 2
  
@@ -251,7 +251,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
              for (int scene = 0; scene < 2; ++scene) {            // 0: nothing moves; 1: the camera pans 12, 6 output pixels per frame
                  const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
 -                for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
-+                for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
++                for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }      // input moves vx*sx render px/frame: panel scaling cancels
                  UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
                  float jx[PHASES], jy[PHASES];
                  for (int p = 0; p < phases; ++p) {
@@ -474,7 +474,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      }
 diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
 --- a/timing-kit/windows/helixsr.inc	2026-11-28 13:26:47.823362508 +0100
-+++ b/timing-kit/windows/helixsr.inc	2026-11-28 15:21:25.647490688 +0100
++++ b/timing-kit/windows/helixsr.inc	2026-11-28 15:38:36.402832040 +0100
 @@ -178,7 +178,9 @@
          {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
          {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
@@ -505,7 +505,7 @@ diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
          for (int scene = 0; scene < 2; ++scene) {      // 0: nothing moves; 1: the camera pans 12, 6 output pixels per frame
              const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
 -            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
-+            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }      // input moves vx*sx render px/frame: panel scaling cancels
              UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
              float jx[PHASES], jy[PHASES];
              for (int p = 0; p < phases; ++p) {
@@ -538,7 +538,7 @@ diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
              release(feature);
 diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 --- a/timing-kit/windows/xess.inc	1970-01-01 01:00:00.000000000 +0100
-+++ b/timing-kit/windows/xess.inc	2026-11-28 15:17:51.789419608 +0100
++++ b/timing-kit/windows/xess.inc	2026-11-28 15:38:36.403165055 +0100
 @@ -0,0 +1,211 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// xess.inc: XeSS slots (included by fsr4time.c, after helixsr.inc)
@@ -680,7 +680,7 @@ diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 +            UploadRows(depth, rw, rh, 4, (const uint8_t*)dbuf);
 +            const float sx = (float)rw / (float)ow, sy = (float)rh / (float)oh;
 +            const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
-+            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }      // input moves vx*sx render px/frame: panel scaling cancels
 +            UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
 +            float jx[PHASES], jy[PHASES];
 +            for (int p = 0; p < phases; ++p) {

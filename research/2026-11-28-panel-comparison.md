@@ -9,7 +9,9 @@ B/P/UP, or 1280x800 at Q/B/P/UP (or native 800p) scaled 1.5x by gamescope? 1080p
 * panelH/outH (and panelW/outW), so 800p and 1200p see the same scene. Applied consistently to:
 
 - input colour: `World(psx * ((x+0.5-jx)/sx - 0.5 + vx*p), psy * (...))`;
-- motion vectors: `vx*sx*psx`, `vy*sy*psy` render pixels/frame (world motion per frame is the same physical panel motion);
+- motion vectors: `vx*sx`, `vy*sy` render pixels/frame. The input's world displacement is `psx*vx` panel px/frame, so
+  converting back to render pixels divides by `psx` again and multiplies by `sx`: the panel scale cancels. Scaling the MV
+  by `psx` (the first attempt) made every moving scene over-report motion by 1.5x; the fix and its offline check are below;
 - native reference and G lines: `World((X+vx*p)*psx, (Y+vy*p)*psy)`;
 - all slot paths (FidelityFX/FSR 3.1, HLX DLSS/NGX, XeSS).
 
@@ -22,6 +24,12 @@ Exactness of the scaling: at output `ow x oh`, one output pixel is `psx = panel_
 `vx*psx*sx`, which is what the kit writes. Jitter is a render-pixel offset, so its world/panel offset is `jx*psx/sx`,
 produced by multiplying the whole world coordinate by `psx`; the physical jitter therefore also scales with the output
 resolution (800p gets 1.5x the panel-pixel jitter of 1200p for the same render-pixel sequence).
+
+Offline check: `tools/native_ref.py --check-mv` renders the input scene coordinate for frames f and f+1 at 1280x800 P
+(`psx=1.5`, render 640x400) on single-axis ramps and finds the displacement by MSE. It reports x=-6, y=-3 render px
+(MSE 0), i.e. |MV| = 6,3 = `vx*sx, vy*sy`; scaling by `psx` would give 9,4.5 and fails. The sign is the image
+displacement (a(x)=S(x+vt), so b(x)=a(x+v)); FSR/NGX/XeSS all take the same sign convention as before, only the magnitude
+was wrong.
 
 `--panel-targets` selects: 1920x1200 B/P/UP; 1280x800 Q (853x533, 18 phases), B/P/UP; and 1280x800 `native`
 (1280x800 render, 8 phases, ratio 1.0). The native target is run through every upscaler: FSR creates a 1:1 context, XeSS

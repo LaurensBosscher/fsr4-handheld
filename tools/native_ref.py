@@ -135,8 +135,80 @@ def png(path, ow, oh, raw):
         f.write(blob)
 
 
+def input_gray(rw, rh, sx, sy, p, psx, psy, jx=0.0, jy=0.0):
+    """The kit's input colour (red channel) at render resolution, no jitter by default."""
+    out = []
+    for y in range(rh):
+        row = []
+        for x in range(rw):
+            wx = psx * ((x + 0.5 - jx) / sx - 0.5 + 12 * p)
+            wy = psy * ((y + 0.5 - jy) / sy - 0.5 + 6 * p)
+            # the smooth part of World() (period 192), not its 6/24/32-px texture: those alias a 6-px
+            # render shift onto 2 px at render resolution and would hide a wrong motion vector
+            g = (wx % 192.0) / 192.0
+            v = (wy % 192.0) / 192.0
+            row.append(0.5 * g + 0.5 * v)
+        out.append(row)
+    return out
+
+
+def check_mv():
+    """Frame f and f+1 must differ by exactly the motion vector the kit writes, for psx=1.5.
+
+    The World() texture has 6/24/32-px periods and aliases a 6-px render shift; this checks the
+    underlying scene coordinate with a single-axis ramp instead, which is unambiguous.
+    """
+    ow, oh, rw, rh = 1280, 800, 640, 400
+    psx, psy = 1920 / ow, 1200 / oh
+    sx, sy = rw / ow, rh / oh
+    p = 15
+
+    def ramp(axis, frame):
+        out = []
+        for y in range(rh):
+            row = []
+            for x in range(rw):
+                wx = psx * ((x + 0.5) / sx - 0.5 + 12 * frame)
+                wy = psy * ((y + 0.5) / sy - 0.5 + 6 * frame)
+                row.append(((wx if axis == "x" else wy) % 192.0) / 192.0)
+            out.append(row)
+        return out
+
+    def best_shift(a, b, axis):
+        best = None
+        for d in range(-12, 13):
+            se, n = 0.0, 0
+            for y in range(8, rh - 8, 2):
+                for x in range(8, rw - 8, 2):
+                    if axis == "x":
+                        if not 0 <= x + d < rw:
+                            continue
+                        v = a[y][x] - b[y][x + d]
+                    else:
+                        if not 0 <= y + d < rh:
+                            continue
+                        v = a[y][x] - b[y + d][x]
+                    se += v * v
+                    n += 1
+            if n and (best is None or se / n < best[0]):
+                best = (se / n, d)
+        return best
+
+    ax, bx = ramp("x", p), ramp("x", p + 1)
+    ay, by = ramp("y", p), ramp("y", p + 1)
+    mx, dx = best_shift(ax, bx, "x")
+    my, dy = best_shift(ay, by, "y")
+    want = (12 * sx, 6 * sy)      # vx*sx, vy*sy render px/frame; panel scale cancels
+    print(f"input frame {p}->{p+1}: x shift {dx} (mse {mx:.6f}), y shift {dy} (mse {my:.6f}); "
+          f"|shift| = {abs(dx)},{abs(dy)}, kit MV = {want[0]:.1f},{want[1]:.1f} render px")
+    ok = abs(abs(dx) - want[0]) <= 0.5 and abs(abs(dy) - want[1]) <= 0.5
+    print("PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "--check-mv":
+        sys.exit(check_mv())
     if not args or args[0] in ("-h", "--help"):
         sys.exit(__doc__)
     kit = args.pop(0)
