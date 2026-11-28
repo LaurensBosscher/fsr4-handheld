@@ -138,5 +138,32 @@ Names: `4.1.2l-ayn-rhu`, `4.1.2l-ayn-hist1`, `4.1.2l-ayn-upskip`, `4.1.2l-ayn-rh
   DLL does not bind; the centre `textureLoad` at the integer coordinate is the equivalent (see `hist1`).
 * A UP-*only* prepass variant would need two DLLs or a dispatch change: the same prepass serves all presets and decides
   by render size (`%fs.big`). The change is a no-op for B/P, so one variant suffices.
-* No device runs were made (the Ayaneo was busy): the speed and picture figures above are the overrides project's
-  measurements, not this repo's.
+* The speed and picture expectations above are the overrides project's measurements; this repo's own Ayaneo figures are
+  in the results section below.
+
+## Results on the Ayaneo 2 (2026-11-28, 15 W, 20-minute pass, medians of 12 runs)
+
+Kit `build/vkit`: lt15 in the reference slot (`0-amd-fsr4`), so the picture figures are distances **from lt15**, not from
+full FSR 4. Raw: results/2026-11-28-ayaneo/variants-15w-raw.txt.
+
+| target | lt15 | hist1 | rhu | rhu-hist1 | upskip |
+|---|---:|---:|---:|---:|---:|
+| 1280x800 B | 3.638 | 3.595 | 3.589 | 3.562 | 3.618 |
+| 1280x800 P | 3.487 | 3.510 | 3.498 | 3.463 | 3.488 |
+| 1280x800 UP | 3.890 | 3.858 | 3.777 | 3.836 | 3.777 |
+| 1920x1080 B | 7.742 | 7.716 | 7.705 | 7.627 | 7.681 |
+| 1920x1080 P | 7.570 | 7.608 | 7.515 | 7.395 | 7.606 |
+| 1920x1080 UP | 8.406 | 8.418 | 8.288 | 8.325 | 8.376 |
+| 1920x1200 B | 8.818 | 8.729 | 8.764 | 8.714 | 8.796 |
+| 1920x1200 P | 8.517 | 8.538 | 8.495 | 8.571 | 8.602 |
+| 1920x1200 UP | 9.403 | 9.348 | 9.393 | 9.341 | **8.549** |
+
+Picture distance from lt15 (dB, still / moving): `rhu` 60-62 / 42-51 everywhere (barely visible); `hist1` 29-36 / 30-36
+(a large change: lt15 itself is ~37 dB from full FSR 4); `upskip` identical to lt15 at every target except 1920x1200 UP
+(55.6 / 32.9).
+
+- `rhu` and `hist1`: no gain beyond the run-to-run spread (about +-2% at 15 W). `hist1` is not Decky's change: a centre
+  read collapses the 3x3 range the skip test compares against, so it changes the picture a lot for nothing. Both dropped.
+- `upskip`: the extra-run rule only fires at 1920x1200 UP (the `%fs.big` render-size test; 640x360 and 428x268 renders
+  do not pass it), so only that target changes: 9% faster, with a visible change in motion. Whether that is acceptable
+  needs a run against full FSR 4 (and against hlx, the current 1200-UP route).
