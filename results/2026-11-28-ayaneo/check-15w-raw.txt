@@ -1,0 +1,564 @@
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|9.1046|9.0459|9.0717|9.0162|7.6941|e5961d5e5bfc8fe2
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.2915|9.2922|9.3163|9.2867|8.3020|403c51cbbdbe6c65
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|8.8952|8.9143|8.9180|8.9143|7.5960|4fa57501bbaf47fb
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|8.9868|8.9663|8.9290|9.0077|7.9748|b6fc131ff70454b4
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.9984|8.9235|8.8606|8.9978|7.6484|8bf85306b472da5f
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.8262|8.8370|8.8362|8.8505|7.6268|2281d71d4a9a42ec
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|8.1018|8.0927|8.0868|8.1009|6.9298|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.3298|8.3430|8.2645|8.4021|7.3271|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|8.0101|8.0051|7.9514|8.0591|6.2844|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.9315|7.9465|7.9249|7.9767|6.5149|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|8.4675|8.3079|8.3988|8.2830|5.9872|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|8.0525|8.0075|7.9280|8.0878|6.8265|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|4.0095|4.0317|4.0878|3.9906|3.0448|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|4.1640|4.2064|4.1865|4.2259|2.8402|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.8937|3.9540|4.0101|3.9290|2.4390|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.9875|4.0572|4.0684|4.0378|2.8095|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.8397|3.8520|3.9515|3.8158|2.3243|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|4.0104|4.1200|4.1250|4.1200|2.7094|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|8.4394|8.7114|9.9354|6.8814|5.5362|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|8.5867|8.7131|9.9643|7.1027|5.4585|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|8.4275|8.4215|9.9421|6.8559|5.7095|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|8.2716|8.5099|9.7359|6.8953|5.4809|b9e0d0368c943eca
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|9.2038|9.0901|9.1734|9.0746|7.8733|2e1b4ce3e97a6592
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.8271|8.7891|8.7891|8.7955|7.3284|35b2ef775f28316e
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|7.1502|7.4762|8.3578|5.9170|5.1120|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|8.3714|8.1230|9.8497|6.8935|5.0528|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|7.7506|7.8210|8.6538|6.2520|4.9778|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|6.9044|7.1786|8.0185|5.8376|4.9376|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|7.8770|7.9461|7.9559|7.9241|6.4305|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.7069|7.8617|7.8688|7.8256|6.2812|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.0718|3.0590|3.6622|2.3648|2.1179|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.2141|3.2242|3.8343|2.4605|2.1436|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.2751|3.2047|3.7312|2.7610|2.1022|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.0098|2.9874|3.3804|2.2822|2.1388|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.5886|3.8828|3.9219|3.8780|1.9791|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|3.7755|4.1234|4.1656|4.0934|2.2645|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|7.7156|7.9789|8.9269|6.5376|5.6548|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|7.7739|8.1039|9.1000|6.5895|5.6812|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|7.2807|7.4205|8.3344|6.1489|5.3371|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|7.4567|7.6785|8.5194|6.3955|5.5071|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.2642|8.5620|8.8752|6.9152|5.3887|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|7.9592|8.4603|8.8676|6.4269|5.4661|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.1760|7.5508|8.0342|5.8822|5.0074|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|6.8865|7.0546|7.9616|5.8952|5.0046|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|6.7846|7.0022|7.9422|5.7304|4.9138|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|6.7922|6.8906|7.8792|5.7893|4.9519|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.2018|7.8579|7.9799|5.7757|4.8532|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.2942|7.7646|7.9572|5.8314|4.9095|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.0462|2.9680|3.6347|2.5366|2.1252|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.0447|3.0568|3.5650|2.2608|2.1382|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|2.9874|2.9740|3.3441|2.3127|2.0519|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.2102|3.1582|3.8304|2.4022|2.0863|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.1522|3.2226|3.4086|2.7827|2.0427|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.3707|3.3202|3.7897|2.9240|2.0680|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|7.4045|7.3409|8.5042|6.4152|5.5891|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|7.7274|7.8106|8.9877|6.5583|5.6284|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|7.2973|7.4944|8.3725|6.2242|5.3664|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|7.3574|7.7111|8.4572|6.3390|5.3874|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.5321|8.5668|9.0808|7.3620|5.4164|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|8.0996|8.5548|8.9556|6.5672|5.5250|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|6.8955|7.3929|7.9658|5.8478|4.9846|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.0734|7.1015|8.0952|5.9202|5.1725|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|6.7840|7.0073|7.9309|5.7279|4.8404|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.0111|7.2753|7.9678|5.8324|4.8375|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.0156|7.6242|7.8562|5.7157|4.7609|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.1547|7.7678|7.9286|5.7511|4.7940|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.3208|3.2559|3.9337|2.8469|2.1004|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.1410|3.1412|3.7237|2.3991|2.0987|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.1293|3.1064|3.7712|2.7952|2.1495|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.0932|3.0830|3.6727|2.7442|2.1632|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.1716|3.2125|3.3657|2.7707|2.0604|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|4.4427|4.6808|5.0992|3.5878|2.2640|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|7.4384|7.8750|8.5128|6.4611|5.5131|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|7.5414|7.6588|8.6769|6.5192|5.6494|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|7.2032|7.2346|8.4567|6.1431|5.3646|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|7.8235|7.8879|8.8376|6.4143|5.4999|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.008215
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|8.6017|8.7524|8.7524|8.7645|7.4056|c9741a6b3b11e3b7
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.020484
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.5652|8.6881|8.6218|8.7254|7.1335|7927406df2aff84b
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|6.9622|7.3717|8.0048|5.8207|5.0409|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|6.8676|7.1009|7.9541|5.8707|4.9867|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|6.8861|7.0758|7.9620|5.7190|4.8458|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|6.9409|7.3241|7.9970|5.7912|4.9866|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|7.8595|7.9344|7.9343|7.9350|6.3962|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.7034|7.7994|7.8294|7.7988|6.6155|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.1986|3.1927|3.7802|2.8529|2.0740|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.1247|3.1262|3.5971|2.3912|2.1140|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.0929|3.0798|3.5843|2.7732|2.0749|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|2.9429|2.9828|3.2762|2.2940|2.0793|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.5611|3.8861|3.9097|3.8138|2.0252|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|3.9162|4.1791|4.1988|4.1741|2.2848|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.000985
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|8.7273|8.8734|8.8658|8.8845|7.2336|f31e557471366f28
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.003341
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.3119|9.3166|9.2942|9.3340|8.0809|66a873690bc4b742
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000507
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|8.7882|8.8669|8.8669|8.9044|7.3821|4f3fae0fcacaddd6
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.002670
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|8.5606|8.7382|8.6553|8.8002|7.3243|92e7db8ac308e87d
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.004218
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.5655|8.6596|8.6878|8.6596|7.1880|cd0bd6bdfc13f785
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.036876
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.4099|8.5246|8.6188|8.5096|7.3058|92ef27ab6a8f63a2
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|7.7744|7.9001|7.8861|7.9627|6.4068|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.0359|8.1985|8.1946|8.2010|6.5214|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|7.8322|7.8975|7.8910|7.9253|6.5698|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.5635|7.6972|7.7858|7.6344|6.3658|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|7.7787|7.8995|7.8828|7.9103|6.4813|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.6548|7.7592|7.7365|7.7819|6.5476|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|3.6642|3.9352|3.9314|3.9366|2.2441|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|3.9426|4.2211|4.2364|4.2070|2.3028|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.6423|3.9558|3.9183|3.9810|2.0810|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.7212|3.9911|3.9952|3.9733|2.2180|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.5803|3.9116|3.9396|3.8474|2.2448|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|3.9190|4.1978|4.1993|4.1978|2.0629|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.000742
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|9.1185|9.1606|9.1606|9.1688|7.5582|f5149a6e28e79d00
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.003259
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.3057|9.3369|9.3323|9.3747|8.1256|61735f82670c757d
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000582
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|8.6258|8.8068|8.8225|8.7853|7.4002|7acba20cec50638a
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.003042
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|8.8685|8.9273|8.9242|8.9282|7.2451|3b86e55d4a607867
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.004647
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.5875|8.7936|8.7936|8.7980|7.1612|0be6e7c42ac37eb6
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.029768
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.5858|8.6605|8.7096|8.6570|7.1515|c9d5976b0d519275
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|7.8748|7.9344|7.9131|7.9571|6.4601|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.1920|8.2865|8.2832|8.3106|6.5442|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|7.8291|7.9485|7.9263|7.9563|6.6371|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.7545|7.8475|7.8744|7.7148|6.5251|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|7.4624|7.5626|7.4547|7.5854|6.4264|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.5932|7.7111|7.7421|7.6747|6.4324|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|4.3548|4.5423|4.5442|4.4817|2.2757|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|3.8594|4.2396|4.2543|4.1989|2.3266|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.6533|3.9172|3.9408|3.9166|2.0835|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.6594|3.9074|3.9555|3.8947|2.2193|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.7288|3.9307|3.9533|3.9184|2.3962|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|3.7477|4.0909|4.0916|4.0909|2.0695|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|7.9718|8.2347|8.8131|6.4690|5.5828|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|7.8805|8.0701|9.1790|6.5682|5.6290|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|7.2502|7.1149|8.3898|6.2077|5.3928|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|7.5353|7.4853|8.5450|6.3819|5.4825|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.007187
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|8.5837|8.7472|8.6716|8.7850|7.3464|f0a6aada3672495e
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.026596
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.7053|8.7804|8.7463|8.8273|7.3842|733113ab08ef58b9
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|6.8803|7.3171|8.0032|5.8243|4.8778|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|6.8859|7.1419|8.0216|5.8690|5.0058|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|6.7814|7.0244|7.8828|5.6897|4.8063|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|6.8273|7.2424|7.9184|5.7594|4.8380|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|7.8211|7.8884|7.8827|7.9065|6.4828|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.6070|7.7047|7.6310|7.7328|6.5198|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.1444|3.0398|3.7118|2.5388|2.1315|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.3157|3.2592|3.9271|2.9566|2.1764|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.0892|3.0258|3.6344|2.6563|2.1100|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.1150|3.0927|3.7224|2.5691|2.1088|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.5976|3.9045|3.8558|3.9546|2.0790|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|3.8544|4.1457|4.1236|4.1551|2.5541|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|7.3145|7.2290|8.3710|6.3152|5.5372|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|7.7804|7.7132|9.0125|6.5916|5.6926|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|7.6325|7.7605|8.6346|6.3457|5.4240|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|7.1417|7.1356|8.2190|6.0635|5.4103|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|7.6425|8.1406|8.3472|6.2045|5.3764|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|7.8907|8.3449|8.5800|6.4252|5.4065|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.0148|7.2898|7.9342|5.8126|4.9236|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|6.8735|7.2786|7.8770|5.9071|5.0147|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|6.8935|7.1203|7.9086|5.7058|4.8408|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.1216|7.5003|7.9833|5.8690|4.9359|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.0888|7.7383|7.9198|5.7275|4.8092|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.2383|7.7592|7.9080|5.8890|4.8490|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.1513|3.0317|3.8264|2.6585|2.0777|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.2656|3.2155|3.8137|2.9123|2.1017|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.2113|3.1456|3.7369|2.8298|2.1311|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.0836|3.0788|3.6940|2.4403|2.1477|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.0982|3.1970|3.2856|2.7728|2.0426|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.1403|3.2228|3.3397|2.8141|2.0200|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|7.6472|7.7993|8.7397|6.4550|5.6594|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|7.7653|7.7671|9.0452|6.6194|5.6884|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|7.3384|7.5284|8.3464|6.2164|5.3643|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|7.2174|7.6362|8.3198|6.1883|5.4054|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|7.8263|8.2789|8.5878|6.3648|5.3106|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|7.8775|8.3622|8.7392|6.4206|5.4215|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|6.8685|7.3852|8.0015|5.8089|4.9500|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.0798|7.3829|7.9694|5.9394|4.9229|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|7.2266|7.5702|7.9798|5.7615|4.8640|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|6.8571|6.8845|7.8787|5.7627|4.9377|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|6.9285|7.4720|7.7754|5.6352|4.7692|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|6.9771|7.4955|7.8017|5.6649|4.7066|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.4347|3.3116|3.7514|2.6584|2.1396|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.6766|3.7006|4.2864|3.0149|2.2026|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.0075|2.9820|3.3668|2.5085|2.1237|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|2.7847|2.9412|3.1807|2.1980|2.0938|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.3369|3.2655|3.5834|2.9764|2.0185|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|4.0100|4.1044|4.5906|3.4445|2.0040|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|8.3928|8.8018|9.9572|6.8794|5.8581|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|8.5264|8.8914|10.0106|6.9594|5.8106|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|8.2437|8.6140|9.8516|6.6798|5.8152|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|8.2193|8.5099|9.6971|6.7979|5.4945|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.003534
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|8.8818|8.9060|8.8352|8.9988|7.8765|830fcd01e9b01ab0
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.036579
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.8825|8.8884|8.8929|8.8813|7.9318|01a6891da09b3d46
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|7.7607|7.7877|9.0291|6.2669|5.4596|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|7.5232|7.5550|8.8780|6.3136|5.0153|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|7.3688|7.3221|8.7355|6.0339|4.5111|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|7.3345|7.5734|8.6117|6.0729|5.1833|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|7.9197|7.9143|7.9143|7.9263|6.9942|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.8894|7.8909|7.8649|7.9085|6.8099|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.6480|3.6027|4.1922|3.2084|2.4258|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.6955|3.7058|4.2837|3.1402|2.2577|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.5196|3.5285|4.0419|3.0521|2.1434|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.5379|3.5038|4.0859|3.0683|2.1663|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.8745|3.9075|3.9262|3.8645|2.7718|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|4.1374|4.2297|4.2297|4.2308|2.7462|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.000945
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|9.0188|8.9849|8.9824|8.9903|8.1177|dabb8b1f275695f6
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.002889
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.5240|9.4754|9.4569|9.5222|8.4370|009c18521df371a3
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000588
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|9.1769|9.0445|9.0756|9.0066|7.6992|fdf848a377689686
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.002631
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|8.9779|8.9559|9.0016|8.9496|7.7506|c206c7b33db07e9b
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.006155
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.8670|8.8237|8.8106|8.8643|7.7437|aa037aed2683b97a
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.037014
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.7931|8.7841|8.8207|8.7673|7.9809|cdbbbe6dae8c15d4
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|8.0745|8.1129|7.9695|8.1715|6.7266|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.4926|8.4403|8.4034|8.5426|7.1741|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|8.0449|8.0112|8.0109|8.0169|7.1811|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.9443|7.9524|7.9666|7.9489|6.7217|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|7.9529|7.9664|7.9372|7.9853|6.8827|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.8095|7.7814|7.7635|7.8492|6.6790|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|3.9144|3.9832|4.0669|3.9242|2.7577|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|4.3241|4.3494|4.3727|4.3491|2.6757|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.9914|4.1078|4.1101|4.0976|2.1966|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.7773|3.9647|4.0014|3.8829|2.4962|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.7267|3.8968|3.8734|3.9042|2.1810|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|3.8555|4.0768|4.1284|3.9948|2.3244|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.001069
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|8.9790|8.9852|9.0268|8.9816|7.5790|8050b17723a7dcfb
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.003546
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|10.2079|9.9314|9.9339|9.9314|8.4520|ffe26af67db5624b
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000434
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|9.0026|8.9750|9.0083|8.9544|7.8684|8c25c767a3270912
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.002689
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|8.9313|8.9380|8.9413|8.9113|8.0096|8889f3793af6182b
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.004357
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.9101|8.9266|8.9003|8.9303|7.5269|6353a7b5d0ef69dd
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.019061
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.9181|8.9216|9.0028|8.8545|8.0057|ebc39a6b0a5076ea
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|8.0888|8.0270|8.0202|8.0332|7.0485|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.3083|8.2865|8.2767|8.3168|7.2272|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|8.1839|8.1002|8.1423|8.0836|6.8970|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|8.3507|8.1550|8.1550|8.1857|7.0819|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|7.8591|7.8952|7.8778|7.9257|6.8354|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.8850|7.8958|7.8985|7.8736|6.7867|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|4.1278|4.1102|4.1537|4.0801|2.7286|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|4.1390|4.2296|4.2087|4.2603|2.8623|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.8773|3.9717|3.9451|3.9852|2.7251|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.9489|4.0285|4.0139|4.0669|2.4603|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.8749|3.9823|3.9825|3.9823|2.7141|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|4.0564|4.1381|4.1309|4.1580|2.2931|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|8.3224|8.6213|9.8488|6.8202|5.5466|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|8.4081|8.9158|9.8718|6.9662|5.9297|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|8.3181|8.5528|9.6428|6.8251|5.6920|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|8.1640|8.7302|9.5893|6.7988|5.6684|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.004216
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|9.1398|9.1742|9.1915|9.1277|7.7920|406f8626b7747dc6
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.023579
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.8440|8.8336|8.8216|8.8655|7.5188|03c3137412c51824
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|7.5331|7.6615|8.6632|6.2166|5.0188|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|7.4695|7.3989|8.8241|6.1109|5.2190|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|7.4186|7.7488|8.6588|6.0272|4.9756|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|7.3439|7.7783|8.6026|6.0987|5.2893|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|8.0021|8.0050|8.0248|7.9896|6.9018|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.9511|7.8981|7.9537|7.8653|6.7942|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.6264|3.5003|4.3101|3.0299|2.2157|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.7561|3.6856|4.4020|3.1466|2.2907|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.6828|3.5820|4.2716|3.1457|2.1381|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.6222|3.6249|4.1263|3.1636|2.2246|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.8939|3.9353|3.9230|3.9740|2.7051|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|4.0883|4.1962|4.1534|4.2051|2.7546|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|8.2997|8.7447|9.7403|6.8057|5.8610|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|8.9717|9.1765|10.0765|7.2416|5.7997|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|8.3025|8.5482|9.6262|6.3870|5.3841|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|8.4652|8.4937|9.4637|6.6535|5.3909|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.8604|9.4856|9.8447|7.0580|5.8012|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|8.8178|9.4276|9.7153|7.0336|5.3786|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.4611|7.7378|8.7984|6.0858|5.4724|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.5500|7.5399|8.8099|6.1973|5.3450|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|7.2251|7.7126|8.5680|5.9116|4.8047|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.4760|7.6171|8.8359|6.0248|4.8686|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.6845|8.3407|8.6060|6.2338|4.9831|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.9416|8.5269|8.7836|6.4189|5.3443|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.6179|3.5999|4.3431|3.0190|2.2317|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.8649|3.9446|4.5059|3.1908|2.4389|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.5965|3.6166|4.0118|3.1618|2.3701|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.5559|3.5808|3.9777|3.2061|2.2899|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.7033|3.8484|4.1459|3.2360|2.3716|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.7786|3.8178|4.1324|3.2371|2.1639|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|8.3989|8.8924|9.7529|6.9230|5.4822|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|8.4344|8.5872|9.9077|7.0680|5.8740|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|8.2137|8.3995|9.7030|6.7193|5.6119|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|8.2598|8.6004|9.7837|6.7734|5.7319|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.6993|9.4337|9.6674|6.8934|5.5744|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|9.0584|9.5391|9.8963|7.2868|5.2973|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.5262|7.7318|8.8380|6.1057|4.9742|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.4854|7.5605|8.8072|6.2463|4.9476|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|7.3148|7.5556|8.6672|5.9253|5.1330|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.4623|7.6458|8.8031|6.1681|5.3209|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.7225|8.3311|8.6672|6.2110|4.9916|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|8.1787|8.5917|8.9694|6.6498|5.1327|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.6404|3.6363|4.2203|3.0614|2.1549|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.6694|3.7508|4.2326|3.1542|2.3824|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.5737|3.5768|4.1444|3.0360|2.1765|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.5961|3.5530|4.1803|3.0882|2.1449|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.6758|3.7666|4.1156|3.0686|2.2997|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.7774|3.8559|4.1941|3.1940|2.0440|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|8.4833|8.8626|9.9027|7.0860|5.7955|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|8.4640|8.9648|9.8644|7.0345|5.5727|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|8.2475|8.5357|9.6194|6.7764|5.3345|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|8.4137|8.7840|9.7982|6.9120|5.4553|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.003623
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|9.1596|9.0923|9.0375|9.1443|7.8824|80a326babb1c84a2
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.020836
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.7925|8.8124|8.7889|8.8558|7.1180|b12251dddc7ea8a5
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|7.3230|7.5728|8.4641|6.0850|4.9870|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|7.2777|7.4154|8.4968|6.0371|5.0881|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|7.9122|7.8061|8.9067|6.1862|5.0684|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|7.4131|7.5393|8.7926|6.0313|4.8242|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|8.0935|8.0934|8.0934|8.1019|6.9191|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.8764|7.8801|7.8967|7.8538|6.8234|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.7490|3.6441|4.3198|3.2393|2.2617|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.8016|3.8938|4.5143|3.1030|2.2620|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.5309|3.4862|4.1805|2.9284|2.0927|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.5714|3.5235|4.2848|2.8537|2.0122|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.8720|3.8749|3.9084|3.8346|2.4368|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|4.1541|4.2447|4.1305|4.2930|2.5960|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.001405
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|9.0349|9.0186|9.1067|8.9801|7.9959|75d92dcc2542797a
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.004665
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.5157|9.5140|9.4746|9.5143|8.4396|2a0703e5663edad2
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000414
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|8.9860|8.9919|9.0159|8.9836|7.9865|4bef5d2c4ba2ba37
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.002765
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|9.1097|9.0671|9.0465|9.0755|7.7889|771d8f3f974f4457
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.003718
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|9.2946|9.0463|9.0463|9.0510|7.3533|dad54ee92960d808
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.025527
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.9658|8.9360|8.9645|8.9239|7.9476|2caaff770f8468f4
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|8.0803|8.0534|7.9833|8.0947|7.0882|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.3349|8.3225|8.3285|8.2606|7.2198|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|7.9631|7.9342|7.9352|7.9262|7.0475|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.9666|7.9753|7.9663|8.0072|6.8497|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|8.1696|8.0924|8.0410|8.1092|6.9415|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.8191|7.8551|7.8461|7.8712|6.4581|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|3.9170|3.9526|4.0123|3.9317|2.8033|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|4.1070|4.1946|4.1946|4.2080|2.8393|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.9687|3.9897|4.0031|3.9862|2.7994|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.9039|3.9620|3.9079|4.0187|2.6832|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|4.0709|4.1490|4.1289|4.2004|2.7438|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|4.0026|4.1110|4.1234|4.1110|2.8340|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|still|9000|9000|0|0|1919|1199|0.001116
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|still|9.0329|9.0003|8.9925|9.0226|7.8382|0ed59bf42ac3f4f5
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 B|moving|9000|9000|0|0|1919|1199|0.003609
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 B|1130x706|moving|9.6170|9.5041|9.4959|9.5084|8.5495|ec1ea1142b849840
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|still|9000|9000|0|0|1919|1199|0.000584
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|still|9.1176|9.1450|9.1133|9.1678|7.7927|3aebd077325cd0ad
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 P|moving|9000|9000|0|0|1919|1199|0.003455
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 P|960x600|moving|9.0068|8.9887|8.9887|8.9987|7.7766|c7c7227b8e668040
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.003171
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|still|8.9449|8.9853|9.0634|8.9120|7.6109|01c18098742a4e31
+D|hlx|HLX FSR 4 (4.1.2)|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.031512
+R|hlx|HLX FSR 4 int8p-m-std-k02 tier 9|1920x1200 UP|640x400|moving|8.8475|8.8330|8.8242|8.8339|7.6119|b8d8b744ce5d57ad
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|still|8.0716|8.0567|8.0868|8.0268|7.0114|626cef5159d9856b
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 B|1130x636|moving|8.4343|8.3494|8.3745|8.3449|7.3223|c4295edf8494b137
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|still|8.5836|8.4539|8.5424|8.3384|6.6568|ab17fb04f10ec686
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 P|960x540|moving|7.9070|7.9065|7.9043|7.9170|6.4755|d85d7421050be494
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|still|7.9214|7.9354|7.9354|7.9510|6.9072|affcf7684f0efaf9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1920x1080 UP|640x360|moving|7.8617|7.9479|7.9378|7.9579|6.5174|2aadfaaa105052ff
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|still|4.7401|4.7438|4.7646|4.7233|2.9341|846cbabd27ee3565
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 B|754x472|moving|4.1891|4.2617|4.2920|4.2458|3.0626|7cd931499a721cc9
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|still|3.8841|3.9356|3.9022|3.9560|2.7569|ac1d885ab1a7d4e1
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 P|640x400|moving|3.8715|3.9050|3.9454|3.8604|2.7246|a4d26fe5ea4340d7
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|still|3.9854|4.0310|3.9860|4.1065|2.8582|60f0e867c91c0ed6
+R|hlx|HLX FSR 4 int8p-s-std-k02 tier 9|1280x800 UP|428x268|moving|4.0511|4.1665|4.1380|4.2006|2.7788|979b56c5c1164b19
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|still|8.3203|8.7542|9.7731|6.9595|5.8347|2e72b45c4ca3d4c7
+R|hybrid|4.1.2-hybrid|1920x1200 B|1130x706|moving|8.5262|8.6506|9.9980|7.0303|6.0492|d3ad34217d3bebed
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|still|8.2025|8.4746|9.7136|6.7487|5.7480|e1c4c29250ccc2a1
+R|hybrid|4.1.2-hybrid|1920x1200 P|960x600|moving|8.1785|8.4948|9.6070|6.8262|5.5210|b9e0d0368c943eca
+D|hybrid|4.1.2-hybrid|1920x1200 UP|still|9000|9000|0|0|1919|1199|0.003641
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|still|9.0500|9.0524|9.0032|9.0708|7.8110|a00b28987b735f1f
+D|hybrid|4.1.2-hybrid|1920x1200 UP|moving|9000|9000|0|0|1919|1199|0.033048
+R|hybrid|4.1.2-hybrid|1920x1200 UP|640x400|moving|8.8228|8.8359|8.8903|8.7681|7.6189|5ef41aa152244f00
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|still|7.5929|7.7634|8.8677|6.2098|5.2306|11340306920b5f51
+R|hybrid|4.1.2-hybrid|1920x1080 B|1130x636|moving|7.4578|7.7406|8.7221|6.2169|5.2375|8c57f083d20fd3fe
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|still|7.4585|7.7832|8.6820|6.1668|5.2209|97dbfc59b7691e66
+R|hybrid|4.1.2-hybrid|1920x1080 P|960x540|moving|7.3302|7.4922|8.6298|6.0381|5.1316|5b5d284dbc0230a3
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|still|7.9422|7.9070|7.9477|7.8540|6.7594|affcf7684f0efaf9
+R|hybrid|4.1.2-hybrid|1920x1080 UP|640x360|moving|7.8167|7.8446|7.8426|7.8710|6.6992|2aadfaaa105052ff
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|still|3.6196|3.5191|4.3233|3.1174|2.2387|c638e31c65b49476
+R|hybrid|4.1.2-hybrid|1280x800 B|754x472|moving|3.7338|3.6742|4.2705|3.2492|2.3830|42107a92a0fc0a7a
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|still|3.5762|3.4226|4.2192|3.0222|2.2508|9d34e9645af0047b
+R|hybrid|4.1.2-hybrid|1280x800 P|640x400|moving|3.7463|3.6389|4.4032|3.2083|2.3409|9b31142e11af0f50
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|still|3.9128|3.9497|3.9309|4.0040|2.7246|60f0e867c91c0ed6
+R|hybrid|4.1.2-hybrid|1280x800 UP|428x268|moving|4.1464|4.1984|4.1589|4.2436|2.3027|979b56c5c1164b19
+X|hybrid|hybrid|0|create 1920x1200 (render up to 1920x1200), flags 0x21
+X|hybrid|hybrid|0|backend lite-lossy: D:\fsr4-hybrid-kit\fsr4-hybrid\lite-lossy\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 1130x706 (class 2, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1200 <- 960x600 (class 2, mode 1): lite-lossy
+X|hybrid|hybrid|0|backend hlx: D:\fsr4-hybrid-kit\fsr4-hybrid\hlx\amd_fidelityfx_upscaler_dx12.dll
+X|hybrid|hybrid|0|route 1920x1200 <- 640x400 (class 2, mode 2): hlx
+X|hybrid|hybrid|0|create 1920x1080 (render up to 1920x1080), flags 0x21
+X|hybrid|hybrid|0|route 1920x1080 <- 1130x636 (class 1, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 960x540 (class 1, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1920x1080 <- 640x360 (class 1, mode 2): hlx
+X|hybrid|hybrid|0|create 1280x800 (render up to 1280x800), flags 0x21
+X|hybrid|hybrid|0|route 1280x800 <- 754x472 (class 0, mode 0): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 640x400 (class 0, mode 1): lite-lossy
+X|hybrid|hybrid|0|route 1280x800 <- 428x268 (class 0, mode 2): hlx
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|8.2555|8.6982|9.8252|6.7807|5.4492|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|8.7193|9.1534|10.1186|7.2064|5.7040|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|8.1812|8.2955|9.7094|6.7825|5.3709|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|8.3296|8.5969|9.8696|6.7962|5.6763|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.6766|9.3272|9.6031|6.9408|5.4280|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|8.8742|9.5116|9.8137|7.1202|5.9422|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.8216|7.8762|8.9970|6.2881|5.2456|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.7398|7.7672|8.8808|6.4542|4.9553|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|7.4659|7.6472|8.6880|6.1716|5.0960|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.4884|7.7271|8.7336|6.1657|5.0499|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.6781|8.3098|8.6044|6.1718|4.8962|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.8326|8.3154|8.6818|6.3318|5.0031|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.8273|3.7555|4.6493|3.0741|2.3967|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|4.0922|4.0373|4.7616|3.3182|2.1764|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.4992|3.4060|4.1253|3.0368|2.1395|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.5217|3.3857|4.1613|2.9951|2.1440|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.4286|3.4184|3.7937|2.9626|2.1182|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.5100|3.5075|3.9506|3.0530|2.0042|e5bfa118bd7f845e
+G|AMD Radeon Graphics (RADV REMBRANDT) (PCI 1002:1681, 6276 MB), driver 35.0.65535.65535, D3D12 runtime 10.0.19041.1 built in, shader model 6.8
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|still|8.2645|8.6264|9.5761|6.7785|5.7725|2e72b45c4ca3d4c7
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 B|1130x706|moving|9.3925|9.3454|10.6001|7.5019|5.9364|d3ad34217d3bebed
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|still|8.2618|8.7661|9.6187|6.7235|5.5256|e1c4c29250ccc2a1
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 P|960x600|moving|8.8151|8.9111|10.0740|7.1478|5.8346|b9e0d0368c943eca
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|still|8.8852|9.4531|9.8428|7.2105|5.5208|2bd2a71b7570f36f
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1200 UP|640x400|moving|8.7468|9.4435|9.6803|7.0240|5.4316|e00b9fe83d99dea3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|still|7.6221|7.9344|8.8777|6.3068|5.2679|11340306920b5f51
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 B|1130x636|moving|7.4971|7.3538|8.8944|6.1652|5.3989|8c57f083d20fd3fe
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|still|7.4539|7.2922|8.7674|5.9462|4.8318|97dbfc59b7691e66
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 P|960x540|moving|7.3279|7.2970|8.6716|6.0184|4.9297|5b5d284dbc0230a3
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|still|7.7798|8.3911|8.6388|6.1979|4.9847|97016b8c30c51e3c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1920x1080 UP|640x360|moving|7.6752|8.2790|8.5465|6.1915|4.7040|185e992f6f764479
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|still|3.6520|3.6332|4.4318|2.9165|2.0572|c638e31c65b49476
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 B|754x472|moving|3.6595|3.5723|4.2745|3.1536|2.2260|42107a92a0fc0a7a
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|still|3.5488|3.5804|4.0294|3.0800|2.1519|9d34e9645af0047b
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 P|640x400|moving|3.6337|3.6358|4.1384|3.1288|2.1003|9b31142e11af0f50
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|still|3.6561|3.7408|4.0248|3.1623|2.1049|ac3e47108f68799c
+R|lite-lossy|4.1.2l-lossy-igpu-r2-cyboman|1280x800 UP|428x268|moving|3.7390|3.8181|4.2060|3.2240|2.0488|e5bfa118bd7f845e
