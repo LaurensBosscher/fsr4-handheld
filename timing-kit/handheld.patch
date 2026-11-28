@@ -16,16 +16,26 @@ diff -r a/timing-kit/build.sh b/timing-kit/build.sh
  done
 diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 --- a/timing-kit/windows/fsr4time.c	2026-11-28 13:26:47.821728164 +0100
-+++ b/timing-kit/windows/fsr4time.c	2026-11-28 14:12:55.307728923 +0100
-@@ -82,6 +82,7 @@
++++ b/timing-kit/windows/fsr4time.c	2026-11-28 15:18:21.048312463 +0100
+@@ -82,6 +82,17 @@
  #define RUN_LIMIT_FLOOR 2
  
  static FILE* out;      // the results file of this run
 +static bool save_pictures;      // --save-pictures / KIT_SAVE_PICTURES=1: the compared frames as PNG in pictures/
++static int panel_w, panel_h;      // --panel WxH / KIT_PANEL=WxH: every output shows the panel's field of view
++static bool panel_targets = false;      // --panel-targets: 1200p B/P/UP, 800p Q/B/P/UP and 800p native (ratio 1.0)
++static bool PanelOn(void) { return panel_w > 0 && panel_h > 0; }
++static float PanelX(UINT ow) { return PanelOn() ? (float)panel_w / (float)ow : 1.0f; }
++static float PanelY(UINT oh) { return PanelOn() ? (float)panel_h / (float)oh : 1.0f; }
++static bool PanelAspect(UINT ow, UINT oh) {      // 1080p is not the panel's 16:10: leave it out under --panel
++    if (!PanelOn()) return true;
++    const double a = (double)panel_w / (double)ow, b = (double)panel_h / (double)oh;
++    return (a > b ? a - b : b - a) < 0.005 * (a > b ? a : b);
++}
  static void Say(const char* fmt, ...) {
      va_list a;
      va_start(a, fmt); vprintf(fmt, a); va_end(a);
-@@ -361,6 +362,99 @@
+@@ -361,6 +372,100 @@
      }
      return lut;
  }
@@ -36,10 +46,11 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 +static void NativeDisplay(UINT ow, UINT oh, int p, int scene, uint8_t* rgb) {
 +    const uint8_t* lut = DisplayLut();
 +    const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
++    const float psx = PanelX(ow), psy = PanelY(oh);
 +    for (UINT y = 0; y < oh; ++y)
 +        for (UINT x = 0; x < ow; ++x) {
 +            float c[3];
-+            World((float)x + (float)(vx * p), (float)y + (float)(vy * p), c);
++            World(((float)x + (float)(vx * p)) * psx, ((float)y + (float)(vy * p)) * psy, c);
 +            uint8_t* q = rgb + ((size_t)y * ow + x) * 3;
 +            q[0] = lut[Half(c[0])]; q[1] = lut[Half(c[1])]; q[2] = lut[Half(c[2])];
 +        }
@@ -125,7 +136,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
  static uint64_t KeyHash(const char* a, const char* b) {
      uint64_t kh = 1469598103934665603ull;
      for (const char* q = a; *q; ++q) { kh ^= (uint8_t)*q; kh *= 1099511628211ull; }
-@@ -411,7 +505,7 @@
+@@ -411,7 +516,7 @@
      if (fh != INVALID_HANDLE_VALUE) { do DeleteFileA(fd.cFileName); while (FindNextFileA(fh, &fd)); FindClose(fh); }
  }
  
@@ -134,7 +145,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      const UINT pitch = (ow * 8 + 255) & ~255u;
      ID3D12Resource* rb = Buffer(D3D12_HEAP_TYPE_READBACK, (UINT64)pitch * oh);
      D3D12_TEXTURE_COPY_LOCATION src = {.pResource = output, .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};
-@@ -432,6 +526,7 @@
+@@ -432,6 +537,7 @@
          for (UINT x = 0; x < ow * 8; ++x) { h ^= data[(size_t)y * pitch + x]; h *= 1099511628211ull; }
      if (key) CompareBlocks(data, pitch, ow, oh, key, &h);
      if (key && label && pkey) ComparePicture(data, pitch, ow, oh, label, key, pkey);
@@ -142,7 +153,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      ID3D12Resource_Unmap(rb, 0, NULL);
      ID3D12Resource_Release(rb);
      return h;
-@@ -547,6 +642,20 @@
+@@ -547,6 +653,30 @@
  
  // One DLL (the one next to the exe), every size and scene. Lines "R|..." are what the summary is made from.
  static bool all_presets = false;      // --all-presets: Quality and Performance sizes too (passed on to each DLL's run as "all")
@@ -160,10 +171,20 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 +        sizes[hs].rh = handheld_sizes[hs].rh; sizes[hs].phases = handheld_sizes[hs].phases; sizes[hs].tag = handheld_sizes[hs].tag;         \
 +        nsizes = hs + 1;                                                                                                                     \
 +    }
++static const struct { UINT ow, oh, rw, rh; int phases; const char* tag; } panel_sizes[8] = {
++    {1920, 1200, 1130, 706, 16, " B"}, {1920, 1200, 960, 600, 32, " P"}, {1920, 1200, 640, 400, 72, " UP"},
++    {1280, 800, 853, 533, 18, " Q"}, {1280, 800, 754, 472, 16, " B"}, {1280, 800, 640, 400, 32, " P"},
++    {1280, 800, 428, 268, 72, " UP"}, {1280, 800, 1280, 800, 8, " native"}};
++#define PANEL_SIZES(sizes, nsizes)                                                                                                         \
++    for (int ps = 0; ps < 8; ++ps) {                                                                                                       \
++        sizes[ps].ow = panel_sizes[ps].ow; sizes[ps].oh = panel_sizes[ps].oh; sizes[ps].rw = panel_sizes[ps].rw;                           \
++        sizes[ps].rh = panel_sizes[ps].rh; sizes[ps].phases = panel_sizes[ps].phases; sizes[ps].tag = panel_sizes[ps].tag;                 \
++        nsizes = ps + 1;                                                                                                                   \
++    }
  // Quality / Performance render size and jitter steps for an output, as AMD's loader reports them (the query FSR offers a game); if the
  // query fails, FSR's own formula (output / ratio, rounded down; 8 x ratio^2 steps)
  static void PresetSize(ffxFunctions* fx, uint32_t ow, uint32_t oh, uint32_t mode, double ratio, UINT* rw, UINT* rh, int* phases) {
-@@ -562,10 +671,13 @@
+@@ -562,10 +692,13 @@
      *rw = w; *rh = h; *phases = n;
  }
  #include "helixsr.inc"      // HelixSR: HLX FSR 4's version from its log, kit-env.txt, HLX DLSS through NGX
@@ -177,7 +198,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      char gpu[256];
      CreateDevice(gpu, sizeof(gpu));
      HMODULE loader = LoadLibraryA("amd_fidelityfx_loader_dx12.dll");
-@@ -586,11 +698,19 @@
+@@ -586,11 +719,19 @@
      uint64_t vid[8];
      const char* vname[8];
      int nv = 0;
@@ -200,17 +221,18 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      Say("G|%s\n", gpu);
  
      // the Balanced preset's render size (16 jitter steps, as in every kit before) and Ultra Performance's (72 steps, as FSR asks a game for)
-@@ -600,7 +720,8 @@
+@@ -600,7 +741,9 @@
          {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
          {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
      int nsizes = 6;
 -    if (all_presets)
-+    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    if (panel_targets) { PANEL_SIZES(sizes, nsizes) }      // --panel-targets: the panel comparison's 1200p and 800p targets
++    else if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
 +    else if (all_presets)
          for (int m = 0; m < 2; ++m)
              for (int o = 0; o < 3; ++o) {
                  sizes[nsizes].ow = sizes[o].ow; sizes[nsizes].oh = sizes[o].oh; sizes[nsizes].tag = m ? " P" : " Q";
-@@ -621,7 +742,7 @@
+@@ -621,10 +764,12 @@
          char label[64], idtext[40] = "";      // with one variant the lines carry the folder's name alone, as before
          if (nv == 1) snprintf(label, sizeof(label), "%s", name);
          else { snprintf(label, sizeof(label), "%.40s, variant %d of %d", name, vi + 1, nv); snprintf(idtext, sizeof(idtext), ", id %llx", (unsigned long long)chosen); }
@@ -219,7 +241,31 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
              if (quick && sizes[si].ow == 2560) continue;
              const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
              const int phases = sizes[si].phases;
-@@ -711,7 +832,9 @@
++            if (!PanelAspect(ow, oh)) continue;
++            const float psx = PanelX(ow), psy = PanelY(oh);
+             char sz[24];      // the size as the summary names it: the output, and " UP" / " Q" / " P" for the presets other than Balanced
+             snprintf(sz, sizeof(sz), "%ux%u%s", ow, oh, sizes[si].tag);
+             struct ffxCreateBackendDX12Desc backend = {0};
+@@ -644,7 +789,7 @@
+             const float sx = (float)rw / (float)ow, sy = (float)rh / (float)oh;
+             for (int scene = 0; scene < 2; ++scene) {            // 0: nothing moves; 1: the camera pans 12, 6 output pixels per frame
+                 const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
+-                for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
++                for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
+                 UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
+                 float jx[PHASES], jy[PHASES];
+                 for (int p = 0; p < phases; ++p) {
+@@ -652,7 +797,8 @@
+                     for (UINT y = 0; y < rh; ++y)
+                         for (UINT x = 0; x < rw; ++x) {
+                             float rgb[3];
+-                            World(((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p), ((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p), rgb);
++                            World((((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p)) * psx,
++                                  (((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p)) * psy, rgb);
+                             uint16_t* q = cbuf + ((size_t)y * rw + x) * 4;
+                             q[0] = Half(rgb[0]); q[1] = Half(rgb[1]); q[2] = Half(rgb[2]); q[3] = Half(1.0f);
+                         }
+@@ -711,7 +857,9 @@
                  snprintf(key, sizeof(key), "%s|%s%s|%s|%s", label, provider.versionName ? provider.versionName : chosen_name, idtext, sz, scene ? "moving" : "still");
                  char pkey[64];      // size, render size and scene, without the DLL: the reference pictures' key
                  snprintf(pkey, sizeof(pkey), "%s|%ux%u|%s", sz, rw, rh, scene ? "moving" : "still");
@@ -230,7 +276,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
                  // name | version name the DLL reports | output | render | scene | mean | median | median where jitter x >= 0 | where < 0 | fastest | picture hash
                  Say("R|%s|%s%s|%s|%ux%u|%s|%.4f|%.4f|%.4f|%.4f|%.4f|%016llx\n", label, vn, idtext, sz, rw, rh,
                      scene ? "moving" : "still", sum / TIMED, med, me, mo, fastest, (unsigned long long)h);
-@@ -1267,7 +1390,8 @@
+@@ -1267,7 +1415,8 @@
  }
  
  struct Row { char name[64], ver[64], size[16], scene[8]; double mean, med, even, odd; char hash[20]; int n; double runs[MAXRUNS]; bool hashdiff; char diff[160];
@@ -240,7 +286,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
  // the figure the summary gives: the mean of a DLL's runs (one per round; fewer if a run failed)
  static double Val(const struct Row* w) { double t = 0; for (int i = 0; i < w->n; ++i) t += w->runs[i]; return w->n ? t / w->n : 0; }
  static double Spread(const struct Row* w) {      // (largest - smallest) of the runs, as a share of the mean
-@@ -1280,12 +1404,16 @@
+@@ -1280,12 +1429,16 @@
  static int Collect(const char* raw, struct Row* rows, int max, char* gpu, size_t gl, char* fails, size_t fsz) {
      int nr = 0, fl = 0;
      char line[512];
@@ -259,7 +305,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
          if (line[0] == 'D' && line[1] == '|') {      // how a DLL's later run differed from its first (see CompareBlocks)
              char dn[64], dv[64], ds[16], dc[8]; unsigned nd, nb, x0, y0, x1, y1; double worst;
              if (sscanf(line, "D|%63[^|]|%63[^|]|%15[^|]|%7[^|]|%u|%u|%u|%u|%u|%u|%lf", dn, dv, ds, dc, &nd, &nb, &x0, &y0, &x1, &y1, &worst) == 11)
-@@ -1320,10 +1448,19 @@
+@@ -1320,10 +1473,19 @@
                      first->runs[first->n++] = w->mean;
                  }
                  if (strcmp(first->hash, w->hash)) first->hashdiff = true;
@@ -280,7 +326,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      for (int k = 0; k < np; ++k) {      // P|name|version|size|scene|reference|dB|share more than 1 level off|largest difference: the first run's
          char dn[64], dv[64], ds[16], dc[8], rf[64]; double db, share; int worst;
          if (sscanf(plines[k], "P|%63[^|]|%63[^|]|%15[^|]|%7[^|]|%63[^|]|%lf|%lf|%d", dn, dv, ds, dc, rf, &db, &share, &worst) != 8) continue;
-@@ -1353,33 +1490,36 @@
+@@ -1353,33 +1515,37 @@
      if (m > RUN_LIMIT_MIN) m = RUN_LIMIT_MIN;
      return (DWORD)m * 60000u;
  }
@@ -313,7 +359,8 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 +    DeleteFileA("fsr4_hybrid.log");   // the hybrid upscaler's log of this run only (which backend each size went to)
      printf("%s %s ...\n", name, what); fflush(stdout);
 -    snprintf(cmd, sizeof(cmd), "\"%s%s\" --run \"%s\" \"%s\"%s%s", base, child_exe, name, raw, quick ? " quick" : " full", all_presets ? " all" : "");
-+    snprintf(cmd, sizeof(cmd), "\"%s%s\" --run \"%s\" \"%s\"%s%s%s%s%s", base, child_exe, name, raw, quick ? " quick" : " full", all_presets ? " all" : "", handheld ? " handheld" : "", warm_run ? " warm" : "", save_pictures ? " savepics" : "");
++    snprintf(cmd, sizeof(cmd), "\"%s%s\" --run \"%s\" \"%s\"%s%s%s%s%s%s", base, child_exe, name, raw, quick ? " quick" : " full", all_presets ? " all" : "", handheld ? " handheld" : "", warm_run ? " warm" : "", save_pictures ? " savepics" : "", panel_targets ? " paneltargets" : "");
++    if (PanelOn()) { char pn[32]; snprintf(pn, sizeof(pn), " panel %dx%d", panel_w, panel_h); strncat(cmd, pn, sizeof(cmd) - strlen(cmd) - 1); }
      STARTUPINFOA si = {.cb = sizeof(si)};
      PROCESS_INFORMATION pi;
      HelixEnv(name, true);      // HelixSR: the folder's kit-env.txt for this run
@@ -324,7 +371,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      const char* lim = getenv("FSR4TIME_LIMIT");
      const DWORD limit = lim && atoi(lim) > 0 ? (DWORD)atoi(lim) * 1000u : RunLimit();
      const ULONGLONG started = GetTickCount64();
-@@ -1418,8 +1558,25 @@
+@@ -1418,8 +1584,25 @@
          if (rf) fclose(rf);
          if (lf) fclose(lf);
      }
@@ -351,7 +398,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      fflush(stdout);
  }
  // A report ID: names one report in the channel, the results file and anything the tester writes about it (8 hex digits, from the clock,
-@@ -1457,7 +1614,13 @@
+@@ -1457,7 +1640,17 @@
          SetUnhandledExceptionFilter(Crashed);
          if (getenv("FSR4TIME_CRASHTEST") && !strcmp(getenv("FSR4TIME_CRASHTEST"), argv[2])) printf("%d\n", *(volatile int*)(uintptr_t)0x18C);      // test of the above
          if (getenv("FSR4TIME_HANGTEST") && !strcmp(getenv("FSR4TIME_HANGTEST"), argv[2])) Sleep(INFINITE);      // test of the time limit (RunDll)
@@ -361,30 +408,38 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
 +            else if (!strcmp(argv[a], "handheld")) handheld = true;
 +            else if (!strcmp(argv[a], "warm")) warm_only = true;
 +            else if (!strcmp(argv[a], "savepics")) save_pictures = true;
++            else if (!strcmp(argv[a], "paneltargets")) panel_targets = true;
++            else if (!strcmp(argv[a], "panel") && a + 1 < argc) { if (sscanf(argv[++a], "%dx%d", &panel_w, &panel_h) != 2) panel_w = panel_h = 0; }
 +        }
++        if (getenv("KIT_PANEL")) sscanf(getenv("KIT_PANEL"), "%dx%d", &panel_w, &panel_h);
++        if (getenv("KIT_PANEL_TARGETS") && atoi(getenv("KIT_PANEL_TARGETS"))) panel_targets = true;
 +        if (getenv("KIT_SAVE_PICTURES") && atoi(getenv("KIT_SAVE_PICTURES"))) save_pictures = true;      // per-slot kit-env.txt
          return RunOne(argv[2], argc > 4 && !strcmp(argv[4], "quick"));
      }
      if (argc > 1 && !strcmp(argv[1], "--probe")) {      // (win10-helper.exe, from SetupRuntime) a device with this program's runtime: its GPU line
-@@ -1479,6 +1642,8 @@
+@@ -1479,6 +1672,10 @@
      for (int a = 1; a < argc; ++a) {
          if (!strcmp(argv[a], "--quick")) quick = true;
          if (!strcmp(argv[a], "--all-presets")) all_presets = true;
 +        if (!strcmp(argv[a], "--handheld")) handheld = true;      // Ayaneo 2 targets: 1920x1200, 1920x1080 and 1280x800 at Balanced, Performance and Ultra Performance
 +        if (!strcmp(argv[a], "--save-pictures")) save_pictures = true;      // pictures/<target>/<slot>-<scene>.png and native-<scene>.png
++        if (!strcmp(argv[a], "--panel-targets")) panel_targets = true;      // 1200p B/P/UP, 800p Q/B/P/UP and 800p native
++        if (!strcmp(argv[a], "--panel") && a + 1 < argc) { if (sscanf(argv[++a], "%dx%d", &panel_w, &panel_h) != 2) panel_w = panel_h = 0; }
          if (!strcmp(argv[a], "--no-questions")) unattended = true;
          if (!strcmp(argv[a], "--once")) once = true;
          if (!strcmp(argv[a], "--study")) study = 1;
-@@ -1486,6 +1651,8 @@
+@@ -1486,6 +1683,10 @@
      }
      if (study && !budget_set) budget = 30;      // 16 or 18 DLLs, about twice a normal run's
      if (all_presets && !budget_set) budget *= 2;      // twice the sizes: twice the time for the same number of rounds
 +    if (handheld && !budget_set) budget *= 1.5;      // nine sizes instead of six
 +    if (getenv("KIT_SAVE_PICTURES") && atoi(getenv("KIT_SAVE_PICTURES"))) save_pictures = true;
++    if (getenv("KIT_PANEL")) sscanf(getenv("KIT_PANEL"), "%dx%d", &panel_w, &panel_h);
++    if (getenv("KIT_PANEL_TARGETS") && atoi(getenv("KIT_PANEL_TARGETS"))) panel_targets = true;
      if (budget < 1) budget = 1;
      SYSTEMTIME st;
      GetLocalTime(&st);
-@@ -1561,7 +1728,9 @@
+@@ -1561,7 +1762,9 @@
          char warm[MAX_PATH];
          snprintf(warm, sizeof(warm), "%swarm-up.tmp", base);
          for (int i = 0; i < nd; ++i) {
@@ -394,7 +449,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
              bool ran = false;
              FILE* wf = fopen(warm, "r");
              char ln[512];
-@@ -1672,8 +1841,11 @@
+@@ -1672,8 +1875,11 @@
          refname ? "1b (an RDNA2 chip: AMD's shaders with the dot products split are the ones to compare with)" : "the first");
      ADD("rounds: %d (%.0f minutes; every other round in reverse order); each figure is the mean of a DLL's runs, and where they\nspread by more than 3%% the smallest and largest are given; \"UP\" = Ultra Performance (render size a third of the output)\n",
          rounds, (double)(GetTickCount64() - t0) / 60000.0);
@@ -406,7 +461,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      if (retimed) ADD("timed again after the rounds: %d runs of DLLs whose runs differed by more than 3%%\n", retimed);
      for (int i = 0; i < nr; ++i) {
          const struct Row* w = &rows[i];
-@@ -1707,6 +1879,10 @@
+@@ -1707,6 +1913,10 @@
                  const int ri = !strncmp(ref->name, REFS[1], strlen(REFS[1]));
                  if (w->pic[ri][0]) ADD(" [%s]", w->pic[ri]); else if (w->pic[0][0]) ADD(" [%s]", w->pic[0]);
              }
@@ -419,18 +474,19 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      }
 diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
 --- a/timing-kit/windows/helixsr.inc	2026-11-28 13:26:47.823362508 +0100
-+++ b/timing-kit/windows/helixsr.inc	2026-11-28 13:40:10.208356924 +0100
-@@ -178,7 +178,8 @@
++++ b/timing-kit/windows/helixsr.inc	2026-11-28 15:21:25.647490688 +0100
+@@ -178,7 +178,9 @@
          {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
          {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
      int nsizes = 6;
 -    if (all_presets)
-+    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    if (panel_targets) { PANEL_SIZES(sizes, nsizes) }      // --panel-targets: the panel comparison's 1200p and 800p targets
++    else if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
 +    else if (all_presets)
          for (int m = 0; m < 2; ++m)
              for (int o = 0; o < 3; ++o) {
                  const double ratio = m ? 2.0 : 1.5;
-@@ -195,7 +196,7 @@
+@@ -195,10 +197,12 @@
      CHECK(ID3D12CommandQueue_GetTimestampFrequency(queue, &freq));
      const D3D12_RESOURCE_STATES ST_IN = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, ST_OUT = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
  
@@ -439,7 +495,39 @@ diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
          if (quick && sizes[si].ow == 2560) continue;
          const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
          const int phases = sizes[si].phases;
-@@ -274,7 +275,7 @@
++        if (!PanelAspect(ow, oh)) continue;
++        const float psx = PanelX(ow), psy = PanelY(oh);
+         char sz[24];
+         snprintf(sz, sizeof(sz), "%ux%u%s", ow, oh, sizes[si].tag);
+         ID3D12Resource* color[PHASES];
+@@ -214,7 +218,7 @@
+         const float sx = (float)rw / (float)ow, sy = (float)rh / (float)oh;
+         for (int scene = 0; scene < 2; ++scene) {      // 0: nothing moves; 1: the camera pans 12, 6 output pixels per frame
+             const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
+-            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
+             UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
+             float jx[PHASES], jy[PHASES];
+             for (int p = 0; p < phases; ++p) {
+@@ -222,7 +226,7 @@
+                 for (UINT y = 0; y < rh; ++y)
+                     for (UINT x = 0; x < rw; ++x) {
+                         float rgb[3];
+-                        World(((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p), ((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p), rgb);
++                        World((((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p)) * psx, (((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p)) * psy, rgb);
+                         uint16_t* q = cbuf + ((size_t)y * rw + x) * 4;
+                         q[0] = Half(rgb[0]); q[1] = Half(rgb[1]); q[2] = Half(rgb[2]); q[3] = Half(1.0f);
+                     }
+@@ -236,7 +240,7 @@
+             struct NgxParams prm;
+             if (allocate(&obj) != 1 || !obj || !NgxAttach(&prm, obj)) { Say("R|%s|FAILED|NGX parameters at %s\n", name, sz); return 1; }
+             NgxSetUI(&prm, "Width", rw); NgxSetUI(&prm, "Height", rh); NgxSetUI(&prm, "OutWidth", ow); NgxSetUI(&prm, "OutHeight", oh);
+-            NgxSetI(&prm, "PerfQualityValue", 1);      // Balanced (the render size is set above)
++            NgxSetI(&prm, "PerfQualityValue", rw == ow && rh == oh ? 5 : 1);      // DLAA at ratio 1 (panel native target), else Balanced
+             NgxSetI(&prm, "DLSS.Feature.Create.Flags", 0x1 | 0x2 | 0x40);      // HDR, low-resolution motion vectors, auto exposure
+             NgxSetUI(&prm, "CreationNodeMask", 1); NgxSetUI(&prm, "VisibilityNodeMask", 1);
+             void* feature = NULL;
+@@ -274,7 +278,7 @@
              char key[256], pkey[64];
              snprintf(key, sizeof(key), "%s|HLX DLSS|%s|%s", name, sz, scene ? "moving" : "still");
              snprintf(pkey, sizeof(pkey), "%s|%ux%u|%s", sz, rw, rh, scene ? "moving" : "still");
@@ -450,8 +538,8 @@ diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
              release(feature);
 diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 --- a/timing-kit/windows/xess.inc	1970-01-01 01:00:00.000000000 +0100
-+++ b/timing-kit/windows/xess.inc	2026-11-28 13:40:10.208471489 +0100
-@@ -0,0 +1,208 @@
++++ b/timing-kit/windows/xess.inc	2026-11-28 15:17:51.789419608 +0100
+@@ -0,0 +1,211 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// xess.inc: XeSS slots (included by fsr4time.c, after helixsr.inc)
 +//
@@ -535,7 +623,8 @@ diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 +        {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
 +        {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
 +    int nsizes = 6;
-+    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    if (panel_targets) { PANEL_SIZES(sizes, nsizes) }      // --panel-targets: the panel comparison's 1200p and 800p targets
++    else if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
 +    else if (all_presets)
 +        for (int m = 0; m < 2; ++m)
 +            for (int o = 0; o < 3; ++o) {
@@ -557,6 +646,8 @@ diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 +        if (quick && sizes[si].ow == 2560) continue;
 +        const UINT ow = sizes[si].ow, oh = sizes[si].oh;
 +        const int phases = sizes[si].phases;
++        if (!PanelAspect(ow, oh)) continue;
++        const float psx = PanelX(ow), psy = PanelY(oh);
 +        const xess_quality_settings_t quality = XessQuality(sizes[si].tag);
 +        char sz[24];
 +        snprintf(sz, sizeof(sz), "%ux%u%s", ow, oh, sizes[si].tag);
@@ -589,7 +680,7 @@ diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 +            UploadRows(depth, rw, rh, 4, (const uint8_t*)dbuf);
 +            const float sx = (float)rw / (float)ow, sy = (float)rh / (float)oh;
 +            const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
-+            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx * psx); mbuf[2 * i + 1] = Half((float)vy * sy * psy); }
 +            UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
 +            float jx[PHASES], jy[PHASES];
 +            for (int p = 0; p < phases; ++p) {
@@ -597,7 +688,7 @@ diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
 +                for (UINT y = 0; y < rh; ++y)
 +                    for (UINT x = 0; x < rw; ++x) {
 +                        float rgb[3];
-+                        World(((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p), ((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p), rgb);
++                        World((((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p)) * psx, (((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p)) * psy, rgb);
 +                        uint16_t* q = cbuf + ((size_t)y * rw + x) * 4;
 +                        q[0] = Half(rgb[0]); q[1] = Half(rgb[1]); q[2] = Half(rgb[2]); q[3] = Half(1.0f);
 +                    }

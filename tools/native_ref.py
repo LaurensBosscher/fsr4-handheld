@@ -16,6 +16,9 @@ Options:
                   pixel-centre convention. Values are in output pixels.
   --out DIR       write the PNGs under DIR/<target>/ instead of beside the kit.
   --only NAME     one target folder only (case-insensitive).
+  --panel WxH     render the panel-size truth instead, with world coordinates
+                  scaled by panelH/outH (same field of view), to
+                  panel-native-<scene>.png.
 
 No numpy needed. The PNG stream is zlib (stdlib), filter 0, 8-bit RGB; it matches
 the kit's miniz PNG writer.
@@ -140,6 +143,7 @@ def main():
     shift_x = shift_y = 0.0
     out_root = None
     only = None
+    panel = None
     while args:
         a = args.pop(0)
         if a == "--shift":
@@ -149,6 +153,9 @@ def main():
             out_root = args.pop(0)
         elif a == "--only":
             only = args.pop(0).lower()
+        elif a == "--panel":
+            pw, ph = args.pop(0).lower().split("x")
+            panel = (int(pw), int(ph))
         else:
             sys.exit(f"unknown option {a}\n{__doc__}")
     pics = os.path.join(kit, "pictures")
@@ -169,14 +176,17 @@ def main():
         p = (WARM + TIMED - 1) % phases
         target_out = os.path.join(out_root, name) if out_root else d
         os.makedirs(target_out, exist_ok=True)
+        rw, rh = (panel if panel else (ow, oh))
+        px = (panel[0] / ow) if panel else 1.0
+        py = (panel[1] / oh) if panel else 1.0
         for scene, label in ((0, "still"), (1, "moving")):
-            # camera shift is vx*p/vy*p; p is folded into the tile coordinates here
-            sx = shift_x + (12 * p if scene else 0)
-            sy = shift_y + (6 * p if scene else 0)
-            raw = render(ow, oh, sx, sy, scene)
-            path = os.path.join(target_out, f"native-{label}.png")
-            png(path, ow, oh, raw)
-            print(f"{name} {label}: {ow}x{oh}, phase {p}, shift {sx:g},{sy:g} -> {path}")
+            # camera shift is vx*p/vy*p in panel pixels; p is folded into the tile coordinates here
+            sx = (shift_x + (12 * p if scene else 0)) * px
+            sy = (shift_y + (6 * p if scene else 0)) * py
+            raw = render(rw, rh, sx, sy, scene)
+            path = os.path.join(target_out, f"panel-native-{label}.png" if panel else f"native-{label}.png")
+            png(path, rw, rh, raw)
+            print(f"{name} {label}: {rw}x{rh}, phase {p}, shift {sx:g},{sy:g} -> {path}")
         found += 1
     if not found:
         sys.exit("no target folders matched")

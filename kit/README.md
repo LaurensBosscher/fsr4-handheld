@@ -50,6 +50,14 @@ picture fingerprint.
 spaces and punctuation replaced by `_` (e.g. `pictures/1920x1200_B/lite-lossy-still.png`). Full-size PNGs are a few MB each;
 with four slots and nine targets the folder is a few hundred MB.
 
+## Panel comparison
+
+`--panel WxH` (`KIT_PANEL=WxH`) scales the scene so every output shows the panel's field of view: world coordinates are
+output coordinates times panelH/outH, and motion vectors scale by the same factor. `--panel-targets` selects 1920x1200
+B/P/UP, 1280x800 Q/B/P/UP and 1280x800 `native` (ratio 1.0). Off, results are unchanged. `kit/panel_score.py <kit folder>
+[--filter bilinear|lanczos]` scores the saved pictures scaled to the panel against the panel native truth, with the same
+SSIM/alignment as `kit/score.py`; `tools/native_ref.py --panel 1920x1200` makes the panel truth for 800p targets.
+
 ## Run it
 
 On the Ayaneo 2, AC power, nothing else running. Stop any tool that pins the power limit (the 30 W ryzenadj watchdog, or set
