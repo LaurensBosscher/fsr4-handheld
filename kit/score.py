@@ -8,8 +8,12 @@ native-<still|moving>.png (the scene rendered natively at the output size).
 Per target and slot:
   ms         median upscaler time (R lines)
   SSIM       structural similarity to the native frame, luma, Gaussian 11x11 window (sigma 1.5), worse of still and
-             moving, x100 (100 = identical to the native frame)
-  PSNR       the kit's dB against the native frame (G lines), worse scene
+             moving, x100 (100 = identical to the native frame), after aligning the slot's frame to the native one:
+             a constant sub-pixel offset (FSR 4 sits ~0.4 px off this pixel-quantised scene) is invisible but costs SSIM,
+             so the offset is measured by phase correlation (within +-3 px) and removed by an exact Fourier shift of the
+             slot's frame (no filtering of the native frame)
+  shift      that offset on the still scene, px (dx,dy)
+  PSNR       dB against the native frame after the same alignment (luma, 8 px border left out), worse scene
   speedup    the reference slot's ms / this slot's ms (reference: full FSR 4, the kit's 0-amd-fsr4 slot)
   kept       SSIM / the reference's SSIM: the share of full FSR 4's picture quality kept (can exceed 1)
   value      speedup x kept: quality-adjusted speed (1.00 = full FSR 4; 2.00 = twice as fast at its quality)
@@ -49,6 +53,27 @@ def luma(path):
     return a @ np.array([0.2126, 0.7152, 0.0722])
 
 
+def offset(x, y, reach=3):
+    """(dy, dx) with y shifted by it best matching x: phase-correlation peak within +-reach px, parabolic sub-pixel fit."""
+    fx, fy = np.fft.fft2(x - x.mean()), np.fft.fft2(y - y.mean())
+    c = fx * np.conj(fy)
+    r = np.fft.ifft2(c / (np.abs(c) + 1e-12)).real
+    h, w = r.shape
+    best = max(((r[dy % h, dx % w], dy, dx) for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1)))
+    _, dy, dx = best
+    sub = lambda m, c0, p: 0.5 * (m - p) / (m - 2 * c0 + p) if (m - 2 * c0 + p) != 0 else 0.0
+    fy_ = sub(r[(dy - 1) % h, dx % w], r[dy % h, dx % w], r[(dy + 1) % h, dx % w])
+    fx_ = sub(r[dy % h, (dx - 1) % w], r[dy % h, dx % w], r[dy % h, (dx + 1) % w])
+    return dy + fy_, dx + fx_
+
+
+def shifted(y, dy, dx):
+    """y moved by (dy, dx) px with an exact (band-limited) Fourier shift."""
+    ky = np.fft.fftfreq(y.shape[0])[:, None]
+    kx = np.fft.fftfreq(y.shape[1])[None, :]
+    return np.fft.ifft2(np.fft.fft2(y) * np.exp(-2j * np.pi * (ky * dy + kx * dx))).real
+
+
 def ssim(x, y):
     c1, c2 = 0.01 ** 2, 0.03 ** 2
     f = lambda a: gaussian_filter(a, 1.5, truncate=3.5)
@@ -61,7 +86,7 @@ def ssim(x, y):
 def read_raw(kit):
     path = next(p for p in (os.path.join(kit, "results-raw.txt"), os.path.join(kit, "runs", "base", "results-raw.txt"))
                 if os.path.exists(p))
-    times, psnr, slots = collections.defaultdict(list), {}, []
+    times, slots = collections.defaultdict(list), []
     for line in open(path, encoding="utf-8", errors="replace"):
         f = line.rstrip("\n").split("|")
         if f[0] == "R" and len(f) > 11:
@@ -72,14 +97,7 @@ def read_raw(kit):
             times[(f[3], f[1])].append(ms)
             if f[1] not in slots:
                 slots.append(f[1])
-        elif f[0] == "G" and len(f) > 7:
-            try:
-                db = float(f[5])
-            except ValueError:
-                continue
-            db = 99.0 if db < 0 else db
-            psnr[(f[3], f[1])] = min(db, psnr.get((f[3], f[1]), 99.0))
-    return times, psnr, slots
+    return times, slots
 
 
 def crop_box(native, w=256, h=160):
@@ -123,11 +141,11 @@ def main():
     if "--sheet" in args:
         sheet_slots = args[args.index("--sheet") + 1].split(",")
     out = args[args.index("--out") + 1] if "--out" in args else os.path.join(kit, "sheets")
-    times, psnr, slots = read_raw(kit)
+    times, slots = read_raw(kit)
     pics = os.path.join(kit, "pictures")
 
-    print("| target | slot | ms | SSIM | PSNR dB | speedup | kept | value | pareto |")
-    print("|---|---|---:|---:|---:|---:|---:|---:|:---:|")
+    print("| target | slot | ms | SSIM | shift px | PSNR dB | speedup | kept | value | pareto |")
+    print("|---|---|---:|---:|---:|---:|---:|---:|---:|:---:|")
     for tgt in ORDER:
         pdir = find(pics, safe(tgt))
         rows = []
@@ -135,12 +153,19 @@ def main():
             v = times.get((tgt, s))
             if not v:
                 continue
-            q = []
+            q, p, sh = [], [], None
             for sc in SCENES:
                 a, b = find(pdir, f"native-{sc}.png"), find(pdir, f"{safe(s)}-{sc}.png")
                 if os.path.exists(a) and os.path.exists(b):
-                    q.append(ssim(luma(a), luma(b)))
-            rows.append([s, statistics.median(v), min(q) * 100 if q else None, psnr.get((tgt, s))])
+                    x, y = luma(a), luma(b)
+                    dy, dx = offset(x, y)
+                    ya = shifted(y, dy, dx)
+                    q.append(ssim(x, ya))
+                    mse = float(((x - ya)[8:-8, 8:-8] ** 2).mean())
+                    p.append(10 * np.log10(1 / mse) if mse > 0 else 99.0)
+                    if sc == "still":
+                        sh = f"{dx:+.2f},{dy:+.2f}"
+            rows.append([s, statistics.median(v), min(q) * 100 if q else None, min(p) if p else None, sh])
         base = next((r for r in rows if r[0] == ref), None)
         for r in rows:
             sp = base[1] / r[1] if base else None
@@ -151,8 +176,8 @@ def main():
                 o is not r and o[2] is not None and o[1] <= r[1] and o[2] >= r[2] and (o[1] < r[1] or o[2] > r[2])
                 for o in rows))
         fmt = lambda x, f: "-" if x is None else f % x
-        for s, ms, q, db, sp, kept, val, par in rows:
-            print(f"| {tgt} | {s} | {ms:.2f} | {fmt(q, '%.1f')} | {fmt(db, '%.1f')} | {fmt(sp, '%.2fx')} | "
+        for s, ms, q, db, sh, sp, kept, val, par in rows:
+            print(f"| {tgt} | {s} | {ms:.2f} | {fmt(q, '%.1f')} | {sh or '-'} | {fmt(db, '%.1f')} | {fmt(sp, '%.2fx')} | "
                   f"{fmt(kept, '%.3f')} | {fmt(val, '%.2f')} | {'*' if par else ''} |")
         if sheet_slots:
             for sc in SCENES:
