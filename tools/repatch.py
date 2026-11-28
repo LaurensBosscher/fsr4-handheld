@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Section append and PE checksum follow the overrides project's dll/patch_upscaler_dll.py (GPL-2.0-or-later); table lookup
+# follows its dll/recover_set.py.
 """repatch.py [--name NEW] <AMD 4.1.1.2740 DLL> <patched DLL> <replacement-dir> <out.dll>
 
 Swaps shaders inside an already patched upscaler DLL (for example the released 4.1.2l-lossy-igpu-r2 / lt15), keeping
