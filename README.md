@@ -17,6 +17,32 @@ The best per-target choice so far, served to the game by this repo's **hybrid ro
 
 Full FSR 4 takes ~15 ms per frame at 1200p on this chip: most of a 60 fps frame.
 
+### Which resolution and preset on the panel
+
+HLX DLSS (`DeepReuse = 1:4`, `NetworkResolution = fast`) at four 16:10 output sizes x four presets; outputs below 1200p are
+scaled to the panel by gamescope's FSR 1 (sharpness slider 4 of 5) exactly as the device does (`kit/fsr1.py`), and every
+result is scored against the same native 1920x1200 frame. Cost on the x axis: a game that takes 20 ms at native 1200p,
+scaled by render pixels, plus HLX DLSS's time.
+
+![HLX DLSS by output size and preset](docs/img/hlxd-sweep.png)
+
+| Frame budget | Pick | SSIM on the panel | Total GPU ms (20 ms game) |
+|---|---|---:|---:|
+| Best picture | **1920x1200 Performance** (render 960x600) | 91.9 | 11.7 |
+| Middle | 1680x1050 Balanced / Performance | 88.2 / 86.7 | 10.7 / 9.1 |
+| Tight | **1440x900 Balanced / Performance** | 86.1 / 83.2 | 7.9 / 6.7 |
+| Tightest | 1280x800 Performance or 1680x1050 Ultra Performance | 77.7 / 78.4 | 5.1 / 5.0 |
+
+- **1920x1200 Performance is the knee:** the biggest quality step on the curve; Balanced adds only +0.7 for 2 ms more.
+- **1920x1200 Ultra Performance with `fast` is not worth it:** 800p Performance and 1050p Ultra Performance look better
+  for less (74.9 vs 77.7 / 78.4).
+- **Avoid Quality with `DeepReuse 1:4`:** it loses 7-19 SSIM in motion at every size; `1:4` is fine at Balanced and
+  Performance (within 0.5 of `exact`, 16-21% faster). Even with `exact`, Quality scored below Balanced in motion here.
+- 1920x1080 is letterboxed on this 16:10 panel (no scaling), so it only matters docked.
+
+Details: `research/2026-11-28-hlxd-sweep.md`; the same comparison with bilinear scaling and FSR 4 builds:
+`research/2026-11-28-panel-comparison.md` (`docs/img/panel-tradeoff.png`).
+
 ### Upscaler time per frame
 
 ![Upscaler time per target](docs/img/time-per-target.png)
