@@ -21,6 +21,22 @@ pick.py                                fills fsr4_hybrid.ini's routes from a run
 run-ayaneo.sh                          runs it under Proton, in up to three passes
 ```
 
+## Slot types
+
+A folder in `dlls\` is one slot; the kit picks the run by the DLL it finds there. Each folder may have a `kit-env.txt`
+(`NAME=VALUE` lines, set in that run's process only):
+
+| Folder contains | Timed as |
+|---|---|
+| `amd_fidelityfx_upscaler_dx12.dll` | FidelityFX, through AMD's loader (the usual FSR 4 slot) |
+| `amd_fidelityfx_upscaler_dx12.dll` + `kit-env.txt` with `KIT_FFX_VERSION=<substring>` | the same DLL, but the first version whose name contains the substring: `KIT_FFX_VERSION=3.1` times AMD's FSR 3.1.5 inside a 4.1.x DLL, and the results line shows `3.1.5` |
+| `helixsr.dll` | HLX DLSS, through NGX (HelixSR's DLL) |
+| `libxess.dll` | XeSS, through its D3D12 API; `kit-env.txt` may set `XESS_MODEL=KPSS`, `SPLAT`, `3`..`6` to pick the XeSS 2 network model |
+
+XeSS slots use the same nine targets as the FidelityFX slots (XeSS's legacy 1.7x / 2.0x / 3.0x scale factors, render size set
+per target) and the same picture fingerprint and distance lines. `scripts/prepare.sh xess` and `scripts/prepare.sh fsr31`
+assemble those two slots; `libxess.dll` is Intel's, under Intel's license, and is not in the repository.
+
 ## Run it
 
 On the Ayaneo 2, AC power, nothing else running. Stop any tool that pins the power limit (the 30 W ryzenadj watchdog, or set

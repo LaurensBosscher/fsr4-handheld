@@ -1,6 +1,22 @@
+diff -r a/timing-kit/build.sh b/timing-kit/build.sh
+--- a/timing-kit/build.sh	2026-11-28 13:26:47.825522605 +0100
++++ b/timing-kit/build.sh	2026-11-28 13:28:00.096740006 +0100
+@@ -5,10 +5,11 @@
+ # MINGW_BIN: the bin folder of llvm-mingw (github.com/mstorsjo/llvm-mingw; the published programs: 20261020, ucrt)
+ B=${MINGW_BIN:?set MINGW_BIN to the llvm-mingw bin folder}
+ F=${FFX_INCLUDE:-../third_party/ffx}
++X=${XESS_INCLUDE:-../third_party-xess/inc/xess}      # Intel XeSS SDK headers (xess.h, xess_d3d12.h), copied here by scripts/bootstrap.sh
+ mkdir -p ../out
+ for t in helixsr-timing:"" win10-helper:-DKIT_D3D12_EXPORTS; do
+     "$B/x86_64-w64-mingw32-clang" -std=c11 -O1 ${t#*:} -DZSTD_DISABLE_ASM -DMINIZ_NO_ZLIB_COMPATIBLE_NAMES -DMINIZ_NO_ARCHIVE_WRITING_APIS \
+-        -DMINIZ_NO_TIME -I"$F" -Izstd/lib -Izstd/lib/common -Iminiz fsr4time.c miniz/miniz.c zstd/lib/common/*.c \
++        -DMINIZ_NO_TIME -I"$F" -I"$X" -Izstd/lib -Izstd/lib/common -Iminiz fsr4time.c miniz/miniz.c zstd/lib/common/*.c \
+         zstd/lib/decompress/*.c -o "../out/${t%%:*}.exe" -ld3d12 -ldxgi -ldxguid -lwinhttp -ladvapi32 -lversion -lbcrypt -static
+     echo "built out/${t%%:*}.exe"
+ done
 diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
---- a/timing-kit/windows/fsr4time.c	2026-11-28 11:52:47.707414612 +0100
-+++ b/timing-kit/windows/fsr4time.c	2026-11-28 11:52:47.730285590 +0100
+--- a/timing-kit/windows/fsr4time.c	2026-11-28 13:26:47.821728164 +0100
++++ b/timing-kit/windows/fsr4time.c	2026-11-28 13:27:01.869760431 +0100
 @@ -547,6 +547,20 @@
  
  // One DLL (the one next to the exe), every size and scene. Lines "R|..." are what the summary is made from.
@@ -22,7 +38,44 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
  // Quality / Performance render size and jitter steps for an output, as AMD's loader reports them (the query FSR offers a game); if the
  // query fails, FSR's own formula (output / ratio, rounded down; 8 x ratio^2 steps)
  static void PresetSize(ffxFunctions* fx, uint32_t ow, uint32_t oh, uint32_t mode, double ratio, UINT* rw, UINT* rh, int* phases) {
-@@ -600,7 +614,8 @@
+@@ -562,10 +576,13 @@
+     *rw = w; *rh = h; *phases = n;
+ }
+ #include "helixsr.inc"      // HelixSR: HLX FSR 4's version from its log, kit-env.txt, HLX DLSS through NGX
++#include "xess.inc"      // HelixSR: XeSS slots (dlls\<name>\libxess.dll) through XeSS's D3D12 API
+ 
+ static int RunOne(const char* name, bool quick) {
+     char ngxdll[MAX_PATH];
+     if (HelixIsNgx(name, ngxdll, sizeof(ngxdll))) return RunNgx(name, ngxdll, quick);      // HelixSR: HLX DLSS
++    char xessdll[MAX_PATH];
++    if (XessIsXess(name, xessdll, sizeof(xessdll))) return RunXess(name, xessdll, quick);      // HelixSR: XeSS
+     char gpu[256];
+     CreateDevice(gpu, sizeof(gpu));
+     HMODULE loader = LoadLibraryA("amd_fidelityfx_loader_dx12.dll");
+@@ -586,11 +603,19 @@
+     uint64_t vid[8];
+     const char* vname[8];
+     int nv = 0;
+-    for (uint64_t i = 0; i < count; ++i)
+-        if (nv < 8 && (!strncmp(names[i], "4.", 2) || !strncmp(names[i], "fsr4", 4) || !strncmp(names[i], "HLX", 3))) { vid[nv] = ids[i]; vname[nv++] = names[i]; }      // AMD's "4.1.1" and this project's
++    const char* want = getenv("KIT_FFX_VERSION");      // kit-env.txt: time the first version whose name contains this (e.g. "3.1")
++    for (uint64_t i = 0; i < count; ++i) {
++        const bool match = want && *want ? strstr(names[i], want) != NULL
++            : !strncmp(names[i], "4.", 2) || !strncmp(names[i], "fsr4", 4) || !strncmp(names[i], "HLX", 3);      // AMD's "4.1.1" and this project's
+         // "4.1.1-...-cyboman" names (also "fsr4..." ones, which no release uses: OptiScaler reads the version from the name, so names keep x.y.z first)
++        if (nv < 8 && match) { vid[nv] = ids[i]; vname[nv++] = names[i]; }
++    }
+     if (getenv("FSR4TIME_TWICE") && nv == 1) { vid[1] = vid[0]; vname[1] = vname[0]; nv = 2; }      // for testing the lines of a DLL with two variants: the one version, listed twice
+-    if (!nv) { Say("R|%s|FAILED|this DLL offers no FSR 4 on this GPU (%llu versions listed)\n", name, (unsigned long long)count); return 1; }
++    if (!nv) {
++        if (want && *want) Say("R|%s|FAILED|this DLL offers no version containing \"%s\" on this GPU (%llu versions listed)\n", name, want, (unsigned long long)count);
++        else Say("R|%s|FAILED|this DLL offers no FSR 4 on this GPU (%llu versions listed)\n", name, (unsigned long long)count);
++        return 1;
++    }
+     Say("G|%s\n", gpu);
+ 
+     // the Balanced preset's render size (16 jitter steps, as in every kit before) and Ultra Performance's (72 steps, as FSR asks a game for)
+@@ -600,7 +625,8 @@
          {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
          {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
      int nsizes = 6;
@@ -32,7 +85,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
          for (int m = 0; m < 2; ++m)
              for (int o = 0; o < 3; ++o) {
                  sizes[nsizes].ow = sizes[o].ow; sizes[nsizes].oh = sizes[o].oh; sizes[nsizes].tag = m ? " P" : " Q";
-@@ -621,7 +636,7 @@
+@@ -621,7 +647,7 @@
          char label[64], idtext[40] = "";      // with one variant the lines carry the folder's name alone, as before
          if (nv == 1) snprintf(label, sizeof(label), "%s", name);
          else { snprintf(label, sizeof(label), "%.40s, variant %d of %d", name, vi + 1, nv); snprintf(idtext, sizeof(idtext), ", id %llx", (unsigned long long)chosen); }
@@ -41,17 +94,24 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
              if (quick && sizes[si].ow == 2560) continue;
              const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
              const int phases = sizes[si].phases;
-@@ -1353,6 +1368,7 @@
+@@ -1353,33 +1379,36 @@
      if (m > RUN_LIMIT_MIN) m = RUN_LIMIT_MIN;
      return (DWORD)m * 60000u;
  }
 +static bool warm_run;      // this RunDll call is the warm-up's (its run takes one size only)
  static void RunDll(const char* name, int inpack, const char* base, const char* raw, bool quick, const char* what) {
-     char src[MAX_PATH], cmd[1024];
+-    char src[MAX_PATH], cmd[1024];
++    char src[MAX_PATH], cmd[1024], xessdll[MAX_PATH];
      snprintf(src, sizeof(src), "dlls\\%s\\amd_fidelityfx_upscaler_dx12.dll", name);
-@@ -1364,22 +1380,23 @@
++    const bool isXess = inpack < 0 && XessIsXess(name, xessdll, sizeof(xessdll));      // HelixSR: an XeSS slot has libxess.dll instead
+     const bool ngxCopy = inpack < 0 && HelixNgxPrepare(name);      // HelixSR: an HLX DLSS variant's DLL and settings
+     if (inpack >= 0) {
+         if (!PackExtract((uint32_t)inpack, "amd_fidelityfx_upscaler_dx12.dll")) {
+             printf(stopped_holds ? "%s: could not be put in place (a stopped run still holds the file), skipped\n" : "%s: could not take it out of the DLL pack (please download the kit again), skipped\n", name);
+             return;
          }
-     } else if (!HelixIsNgx(name, cmd, sizeof(cmd)) && (HelixDllFrom(name, src, sizeof(src)), !CopyFileA(src, "amd_fidelityfx_upscaler_dx12.dll", FALSE))) { printf("%s: no amd_fidelityfx_upscaler_dx12.dll in that folder, skipped\n", name); return; }
+-    } else if (!HelixIsNgx(name, cmd, sizeof(cmd)) && (HelixDllFrom(name, src, sizeof(src)), !CopyFileA(src, "amd_fidelityfx_upscaler_dx12.dll", FALSE))) { printf("%s: no amd_fidelityfx_upscaler_dx12.dll in that folder, skipped\n", name); return; }
++    } else if (!isXess && !HelixIsNgx(name, cmd, sizeof(cmd)) && (HelixDllFrom(name, src, sizeof(src)), !CopyFileA(src, "amd_fidelityfx_upscaler_dx12.dll", FALSE))) { printf("%s: no amd_fidelityfx_upscaler_dx12.dll in that folder, skipped\n", name); return; }
      // HelixSR: files a folder's DLL loads next to itself (HLX FSR 4 Full: AMD's FSR as fsr4_full.dll, and its settings), for this run only
 -    static const char* const besides[] = {"fsr4_full.dll", "hlx_fsr4.ini"};
 -    bool placed[2] = {false, false};
@@ -78,7 +138,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      const char* lim = getenv("FSR4TIME_LIMIT");
      const DWORD limit = lim && atoi(lim) > 0 ? (DWORD)atoi(lim) * 1000u : RunLimit();
      const ULONGLONG started = GetTickCount64();
-@@ -1418,8 +1435,25 @@
+@@ -1418,8 +1447,25 @@
          if (rf) fclose(rf);
          if (lf) fclose(lf);
      }
@@ -105,7 +165,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      fflush(stdout);
  }
  // A report ID: names one report in the channel, the results file and anything the tester writes about it (8 hex digits, from the clock,
-@@ -1457,7 +1491,11 @@
+@@ -1457,7 +1503,11 @@
          SetUnhandledExceptionFilter(Crashed);
          if (getenv("FSR4TIME_CRASHTEST") && !strcmp(getenv("FSR4TIME_CRASHTEST"), argv[2])) printf("%d\n", *(volatile int*)(uintptr_t)0x18C);      // test of the above
          if (getenv("FSR4TIME_HANGTEST") && !strcmp(getenv("FSR4TIME_HANGTEST"), argv[2])) Sleep(INFINITE);      // test of the time limit (RunDll)
@@ -118,7 +178,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
          return RunOne(argv[2], argc > 4 && !strcmp(argv[4], "quick"));
      }
      if (argc > 1 && !strcmp(argv[1], "--probe")) {      // (win10-helper.exe, from SetupRuntime) a device with this program's runtime: its GPU line
-@@ -1479,6 +1517,7 @@
+@@ -1479,6 +1529,7 @@
      for (int a = 1; a < argc; ++a) {
          if (!strcmp(argv[a], "--quick")) quick = true;
          if (!strcmp(argv[a], "--all-presets")) all_presets = true;
@@ -126,7 +186,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
          if (!strcmp(argv[a], "--no-questions")) unattended = true;
          if (!strcmp(argv[a], "--once")) once = true;
          if (!strcmp(argv[a], "--study")) study = 1;
-@@ -1486,6 +1525,7 @@
+@@ -1486,6 +1537,7 @@
      }
      if (study && !budget_set) budget = 30;      // 16 or 18 DLLs, about twice a normal run's
      if (all_presets && !budget_set) budget *= 2;      // twice the sizes: twice the time for the same number of rounds
@@ -134,7 +194,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      if (budget < 1) budget = 1;
      SYSTEMTIME st;
      GetLocalTime(&st);
-@@ -1561,7 +1601,9 @@
+@@ -1561,7 +1613,9 @@
          char warm[MAX_PATH];
          snprintf(warm, sizeof(warm), "%swarm-up.tmp", base);
          for (int i = 0; i < nd; ++i) {
@@ -144,7 +204,7 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
              bool ran = false;
              FILE* wf = fopen(warm, "r");
              char ln[512];
-@@ -1672,6 +1714,7 @@
+@@ -1672,6 +1726,7 @@
          refname ? "1b (an RDNA2 chip: AMD's shaders with the dot products split are the ones to compare with)" : "the first");
      ADD("rounds: %d (%.0f minutes; every other round in reverse order); each figure is the mean of a DLL's runs, and where they\nspread by more than 3%% the smallest and largest are given; \"UP\" = Ultra Performance (render size a third of the output)\n",
          rounds, (double)(GetTickCount64() - t0) / 60000.0);
@@ -153,8 +213,8 @@ diff -r a/timing-kit/windows/fsr4time.c b/timing-kit/windows/fsr4time.c
      if (rounds < 2) ADD("only one round: %s\n", once ? "--once" : "one round took too long on this card for a second one");
      if (retimed) ADD("timed again after the rounds: %d runs of DLLs whose runs differed by more than 3%%\n", retimed);
 diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
---- a/timing-kit/windows/helixsr.inc	2026-11-28 11:52:47.708186046 +0100
-+++ b/timing-kit/windows/helixsr.inc	2026-11-28 11:52:47.730771671 +0100
+--- a/timing-kit/windows/helixsr.inc	2026-11-28 13:26:47.823362508 +0100
++++ b/timing-kit/windows/helixsr.inc	2026-11-28 13:26:47.845594888 +0100
 @@ -178,7 +178,8 @@
          {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
          {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
@@ -174,3 +234,215 @@ diff -r a/timing-kit/windows/helixsr.inc b/timing-kit/windows/helixsr.inc
          if (quick && sizes[si].ow == 2560) continue;
          const UINT ow = sizes[si].ow, oh = sizes[si].oh, rw = sizes[si].rw, rh = sizes[si].rh;
          const int phases = sizes[si].phases;
+diff -r a/timing-kit/windows/xess.inc b/timing-kit/windows/xess.inc
+--- a/timing-kit/windows/xess.inc	1970-01-01 01:00:00.000000000 +0100
++++ b/timing-kit/windows/xess.inc	2026-11-28 13:27:55.298704942 +0100
+@@ -0,0 +1,208 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// xess.inc: XeSS slots (included by fsr4time.c, after helixsr.inc)
++//
++//   A folder dlls\<name>\ with libxess.dll (Intel XeSS SDK 2.x, D3D12) and no amd_fidelityfx_upscaler_dx12.dll is timed through
++//   XeSS's D3D12 API: the FidelityFX run's sizes, scenes, frames, timing and picture fingerprint/picture-distance lines.
++//
++//   Preset mapping: XeSS's legacy scale factors (xessForceLegacyScaleFactors, before init) make Balanced 1.7x, Performance 2.0x
++//   and Ultra Performance 3.0x, the kit's render sizes; Quality (--all-presets) is 1.5x. The render size is then set explicitly
++//   per target in xess_d3d12_execute_params_t (dynamic input resolution), clamped to the range xessGetOptimalInputResolution
++//   reports for the quality setting.
++//   Inputs as the FidelityFX run: HDR (XESS_INIT_FLAG_LDR_INPUT_COLOR not set), auto exposure (XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE,
++//   exposureScale 1.0), low-resolution motion vectors (no XESS_INIT_FLAG_HIGH_RES_MV) and depth, jitter in pixels.
++//
++//   kit-env.txt knobs: XESS_MODEL=KPSS|SPLAT|3|4|5|6 selects the XeSS 2 network model (xessSelectNetworkModel, before init).
++//   libxess.dll reads XESS_MODEL from the environment itself too; KIT_D3D12_DEBUG=1 works as for the other slots.
++#include "xess.h"
++#include "xess_d3d12.h"
++
++// A folder with libxess.dll is a XeSS slot; src is that DLL (for the run and for the version line)
++static bool XessIsXess(const char* name, char* dll, size_t n) {
++    snprintf(dll, n, "dlls\\%s\\libxess.dll", name);
++    return GetFileAttributesA(dll) != INVALID_FILE_ATTRIBUTES;
++}
++
++typedef xess_result_t (*XessCreateFn)(ID3D12Device*, xess_context_handle_t*);
++typedef xess_result_t (*XessInitFn)(xess_context_handle_t, const xess_d3d12_init_params_t*);
++typedef xess_result_t (*XessExecuteFn)(xess_context_handle_t, ID3D12GraphicsCommandList*, const xess_d3d12_execute_params_t*);
++typedef xess_result_t (*XessDestroyFn)(xess_context_handle_t);
++typedef xess_result_t (*XessGetVersionFn)(xess_version_t*);
++typedef xess_result_t (*XessOptimalFn)(xess_context_handle_t, const xess_2d_t*, xess_quality_settings_t, xess_2d_t*, xess_2d_t*, xess_2d_t*);
++typedef xess_result_t (*XessLegacyFn)(xess_context_handle_t, bool);
++typedef xess_result_t (*XessModelFn)(xess_context_handle_t, int);
++typedef xess_result_t (*XessExposureFn)(xess_context_handle_t, float);
++
++// XESS_MODEL's value as xess_network_model_t: KPSS 0, SPLAT 1, 3..6 = 2..5; -1 if it is none of these
++static int XessModel(const char* s) {
++    if (!s || !*s) return -1;
++    char u[8] = "";
++    for (int i = 0; i < 7 && s[i]; ++i) u[i] = s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 'a' + 'A') : s[i];
++    if (!strcmp(u, "KPSS")) return 0;
++    if (!strcmp(u, "SPLAT")) return 1;
++    if (u[0] >= '3' && u[0] <= '6' && !u[1]) return u[0] - '3' + 2;
++    return -1;
++}
++
++static xess_quality_settings_t XessQuality(const char* tag) {
++    if (!strcmp(tag, " UP")) return XESS_QUALITY_SETTING_ULTRA_PERFORMANCE;
++    if (!strcmp(tag, " P")) return XESS_QUALITY_SETTING_PERFORMANCE;
++    if (!strcmp(tag, " Q")) return XESS_QUALITY_SETTING_QUALITY;
++    return XESS_QUALITY_SETTING_BALANCED;
++}
++
++// XeSS through its D3D12 API: the FidelityFX run's sizes, scenes, frames and lines (see the top of this file)
++static int RunXess(const char* name, const char* dllpath, bool quick) {
++    char gpu[256];
++    CreateDevice(gpu, sizeof(gpu));
++    char full[MAX_PATH];
++    GetFullPathNameA(dllpath, MAX_PATH, full, NULL);
++    HMODULE dll = LoadLibraryExA(full, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++    if (!dll) { Say("R|%s|FAILED|libxess.dll could not be loaded (error %lu)\n", name, GetLastError()); return 1; }
++    XessCreateFn create = (XessCreateFn)(void*)GetProcAddress(dll, "xessD3D12CreateContext");
++    XessInitFn init = (XessInitFn)(void*)GetProcAddress(dll, "xessD3D12Init");
++    XessExecuteFn execute = (XessExecuteFn)(void*)GetProcAddress(dll, "xessD3D12Execute");
++    XessDestroyFn destroy = (XessDestroyFn)(void*)GetProcAddress(dll, "xessDestroyContext");
++    XessGetVersionFn getVersion = (XessGetVersionFn)(void*)GetProcAddress(dll, "xessGetVersion");
++    XessOptimalFn optimal = (XessOptimalFn)(void*)GetProcAddress(dll, "xessGetOptimalInputResolution");
++    XessLegacyFn legacy = (XessLegacyFn)(void*)GetProcAddress(dll, "xessForceLegacyScaleFactors");
++    XessModelFn selectModel = (XessModelFn)(void*)GetProcAddress(dll, "xessSelectNetworkModel");
++    XessExposureFn setExposure = (XessExposureFn)(void*)GetProcAddress(dll, "xessSetExposureMultiplier");
++    if (!create || !init || !execute || !destroy) { Say("R|%s|FAILED|libxess.dll is not an XeSS DLL\n", name); return 1; }
++    xess_version_t ver = {0};
++    if (getVersion) getVersion(&ver);
++    char vn[80];
++    if (ver.major || ver.minor || ver.patch) snprintf(vn, sizeof(vn), "XeSS %u.%u.%u", ver.major, ver.minor, ver.patch);
++    else snprintf(vn, sizeof(vn), "XeSS");
++    const int model = XessModel(getenv("XESS_MODEL"));      // kit-env.txt's XESS_MODEL (libxess.dll also reads the environment itself)
++    if (model >= 0) { const size_t k = strlen(vn); snprintf(vn + k, sizeof(vn) - k, " model %d", model); }
++    Say("G|%s\n", gpu);
++
++    struct { UINT ow, oh, rw, rh; int phases; const char* tag; } sizes[12] = {
++        {1920, 1080, 1130, 636, 16, ""}, {2560, 1440, 1506, 848, 16, ""}, {3840, 2160, 2260, 1272, 16, ""},
++        {1920, 1080, 640, 360, 72, " UP"}, {2560, 1440, 853, 480, 72, " UP"}, {3840, 2160, 1280, 720, 72, " UP"}};
++    int nsizes = 6;
++    if (handheld) { HANDHELD_SIZES(sizes, nsizes) }      // --handheld: only the Ayaneo 2 targets
++    else if (all_presets)
++        for (int m = 0; m < 2; ++m)
++            for (int o = 0; o < 3; ++o) {
++                const double ratio = m ? 2.0 : 1.5;
++                sizes[nsizes].ow = sizes[o].ow; sizes[nsizes].oh = sizes[o].oh;
++                sizes[nsizes].rw = (UINT)((double)sizes[o].ow / ratio + 0.5); sizes[nsizes].rh = (UINT)((double)sizes[o].oh / ratio + 0.5);
++                sizes[nsizes].phases = m ? 32 : 18; sizes[nsizes].tag = m ? " P" : " Q";
++                ++nsizes;
++            }
++    ID3D12QueryHeap* qh;
++    D3D12_QUERY_HEAP_DESC qhd = {.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = 2};
++    CHECK(ID3D12Device_CreateQueryHeap(device, &qhd, &IID_ID3D12QueryHeap, (void**)&qh));
++    ID3D12Resource* qbuf = Buffer(D3D12_HEAP_TYPE_READBACK, 16);
++    UINT64 freq = 0;
++    CHECK(ID3D12CommandQueue_GetTimestampFrequency(queue, &freq));
++    const D3D12_RESOURCE_STATES ST_IN = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, ST_OUT = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
++
++    for (int si = 0; si < (warm_only ? 1 : nsizes); ++si) {      // a warm-up run brings the clocks up: one size is enough
++        if (quick && sizes[si].ow == 2560) continue;
++        const UINT ow = sizes[si].ow, oh = sizes[si].oh;
++        const int phases = sizes[si].phases;
++        const xess_quality_settings_t quality = XessQuality(sizes[si].tag);
++        char sz[24];
++        snprintf(sz, sizeof(sz), "%ux%u%s", ow, oh, sizes[si].tag);
++        for (int scene = 0; scene < 2; ++scene) {      // 0: nothing moves; 1: the camera pans 12, 6 output pixels per frame
++            // a context per size and scene, as the FidelityFX run makes one; created before the textures so its input range is known
++            xess_context_handle_t ctx = NULL;
++            xess_result_t rc = create(device, &ctx);
++            if (rc != XESS_RESULT_SUCCESS || !ctx) { Say("R|%s|FAILED|create context %d at %s\n", name, (int)rc, sz); return 1; }
++            if (model >= 0) {
++                if (!selectModel) Say("X|%s|xess|0|XESS_MODEL=%s: xessSelectNetworkModel is not exported; libxess.dll may still use it\n", name, getenv("XESS_MODEL"));
++                else if ((rc = selectModel(ctx, model)) != XESS_RESULT_SUCCESS) Say("X|%s|xess|0|XESS_MODEL=%s: xessSelectNetworkModel failed (%d)\n", name, getenv("XESS_MODEL"), (int)rc);
++            }
++            if (legacy) legacy(ctx, true);      // the kit's render sizes are the legacy 1.7 / 2.0 / 3.0 scale factors
++            // the render size is set per target: XeSS's dynamic input range for that quality setting, with the kit's size when it fits
++            UINT rw = sizes[si].rw, rh = sizes[si].rh;
++            xess_2d_t out2 = {ow, oh}, opt = {0}, mn = {0}, mx = {0};
++            if (optimal && optimal(ctx, &out2, quality, &opt, &mn, &mx) == XESS_RESULT_SUCCESS && mn.x && mn.y && mx.x && mx.y) {
++                if (rw < mn.x) rw = mn.x; if (rw > mx.x) rw = mx.x;
++                if (rh < mn.y) rh = mn.y; if (rh > mx.y) rh = mx.y;
++            }
++            ID3D12Resource* color[PHASES];
++            for (int p = 0; p < phases; ++p) color[p] = Texture(DXGI_FORMAT_R16G16B16A16_FLOAT, rw, rh, false);
++            ID3D12Resource* depth = Texture(DXGI_FORMAT_R32_FLOAT, rw, rh, false);
++            ID3D12Resource* motion = Texture(DXGI_FORMAT_R16G16_FLOAT, rw, rh, false);
++            ID3D12Resource* output = Texture(DXGI_FORMAT_R16G16B16A16_FLOAT, ow, oh, true);
++            uint16_t* cbuf = malloc((size_t)rw * rh * 8);
++            float* dbuf = malloc((size_t)rw * rh * 4);
++            uint16_t* mbuf = malloc((size_t)rw * rh * 4);
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) dbuf[i] = 0.5f;
++            UploadRows(depth, rw, rh, 4, (const uint8_t*)dbuf);
++            const float sx = (float)rw / (float)ow, sy = (float)rh / (float)oh;
++            const int vx = scene ? 12 : 0, vy = scene ? 6 : 0;
++            for (size_t i = 0; i < (size_t)rw * rh; ++i) { mbuf[2 * i] = Half((float)vx * sx); mbuf[2 * i + 1] = Half((float)vy * sy); }
++            UploadRows(motion, rw, rh, 4, (const uint8_t*)mbuf);
++            float jx[PHASES], jy[PHASES];
++            for (int p = 0; p < phases; ++p) {
++                jx[p] = Halton(p + 1, 2) - 0.5f; jy[p] = Halton(p + 1, 3) - 0.5f;
++                for (UINT y = 0; y < rh; ++y)
++                    for (UINT x = 0; x < rw; ++x) {
++                        float rgb[3];
++                        World(((float)x + 0.5f - jx[p]) / sx - 0.5f + (float)(vx * p), ((float)y + 0.5f - jy[p]) / sy - 0.5f + (float)(vy * p), rgb);
++                        uint16_t* q = cbuf + ((size_t)y * rw + x) * 4;
++                        q[0] = Half(rgb[0]); q[1] = Half(rgb[1]); q[2] = Half(rgb[2]); q[3] = Half(1.0f);
++                    }
++                UploadRows(color[p], rw, rh, 8, (const uint8_t*)cbuf);
++            }
++            for (int p = 0; p < phases; ++p) HelixBarrier(color[p], D3D12_RESOURCE_STATE_COMMON, ST_IN);
++            HelixBarrier(depth, D3D12_RESOURCE_STATE_COMMON, ST_IN);
++            HelixBarrier(motion, D3D12_RESOURCE_STATE_COMMON, ST_IN);
++            HelixBarrier(output, D3D12_RESOURCE_STATE_COMMON, ST_OUT);
++            xess_d3d12_init_params_t ip = {0};
++            ip.outputResolution = out2;
++            ip.qualitySetting = quality;
++            ip.initFlags = XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE;      // HDR input (no XESS_INIT_FLAG_LDR_INPUT_COLOR), as the FFX run
++            ip.creationNodeMask = 1; ip.visibleNodeMask = 1;
++            rc = init(ctx, &ip);
++            if (rc != XESS_RESULT_SUCCESS) { Say("R|%s|FAILED|init %d at %s\n", name, (int)rc, sz); destroy(ctx); return 1; }
++            if (setExposure) setExposure(ctx, 1.0f);
++            static double ms[TIMED];
++            for (int frame = 0; frame < WARM + TIMED; ++frame) {
++                const int p = frame % phases;
++                xess_d3d12_execute_params_t e = {0};
++                e.pColorTexture = color[p]; e.pVelocityTexture = motion; e.pDepthTexture = depth; e.pOutputTexture = output;
++                e.jitterOffsetX = jx[p]; e.jitterOffsetY = jy[p]; e.exposureScale = 1.0f;
++                e.resetHistory = frame == 0 ? 1 : 0;
++                e.inputWidth = rw; e.inputHeight = rh;
++                ID3D12GraphicsCommandList_EndQuery(list, qh, D3D12_QUERY_TYPE_TIMESTAMP, 0);
++                rc = execute(ctx, list, &e);
++                if (rc != XESS_RESULT_SUCCESS) { Say("R|%s|FAILED|execute %d at %s\n", name, (int)rc, sz); destroy(ctx); return 1; }
++                ID3D12GraphicsCommandList_EndQuery(list, qh, D3D12_QUERY_TYPE_TIMESTAMP, 1);
++                ID3D12GraphicsCommandList_ResolveQueryData(list, qh, D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, qbuf, 0);
++                Submit();
++                if (frame >= WARM) {
++                    UINT64* t;
++                    D3D12_RANGE rr = {0, 16};
++                    CHECK(ID3D12Resource_Map(qbuf, 0, &rr, (void**)&t));
++                    ms[frame - WARM] = (double)(t[1] - t[0]) * 1000.0 / (double)freq;
++                    ID3D12Resource_Unmap(qbuf, 0, NULL);
++                }
++            }
++            double sum = 0, fastest = ms[0];
++            for (int i = 0; i < TIMED; ++i) { sum += ms[i]; if (ms[i] < fastest) fastest = ms[i]; }
++            const double med = Median(ms, TIMED);
++            KitDebugDump();   // (a run with the debug layer on: its messages, also when nothing failed)
++            char key[256], pkey[64];
++            snprintf(key, sizeof(key), "%s|%s|%s|%s", name, vn, sz, scene ? "moving" : "still");
++            snprintf(pkey, sizeof(pkey), "%s|%ux%u|%s", sz, rw, rh, scene ? "moving" : "still");
++            const uint64_t h = HashOutput(output, ow, oh, key, name, pkey);
++            Say("R|%s|%s|%s|%ux%u|%s|%.4f|%.4f|%.4f|%.4f|%.4f|%016llx\n", name, vn, sz, rw, rh, scene ? "moving" : "still",
++                sum / TIMED, med, med, med, fastest, (unsigned long long)h);
++            destroy(ctx);
++            for (int p = 0; p < phases; ++p) HelixBarrier(color[p], ST_IN, D3D12_RESOURCE_STATE_COMMON);
++            HelixBarrier(depth, ST_IN, D3D12_RESOURCE_STATE_COMMON);
++            HelixBarrier(motion, ST_IN, D3D12_RESOURCE_STATE_COMMON);
++            HelixBarrier(output, ST_OUT, D3D12_RESOURCE_STATE_COMMON);
++            Submit();
++            for (int p = 0; p < phases; ++p) ID3D12Resource_Release(color[p]);
++            ID3D12Resource_Release(depth); ID3D12Resource_Release(motion); ID3D12Resource_Release(output);
++            free(cbuf); free(dbuf); free(mbuf);
++        }
++    }
++    return 0;
++}
