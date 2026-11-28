@@ -37,6 +37,19 @@ XeSS slots use the same nine targets as the FidelityFX slots (XeSS's legacy 1.7x
 per target) and the same picture fingerprint and distance lines. `scripts/prepare.sh xess` and `scripts/prepare.sh fsr31`
 assemble those two slots; `libxess.dll` is Intel's, under Intel's license, and is not in the repository.
 
+## Native reference and pictures
+
+Every slot's last frame is also compared with the kit's own synthetic scene rendered at the output size, with the same frame
+index and camera position, no jitter and no upscaling. Those lines are `G|<slot>|<version>|<target>|<still|moving>|<dB>|<share>|
+<largest>` (the P line without a reference DLL; dB -1 = identical on screen). This is the fair cross-family number: FSR 3.1,
+XeSS and HLX DLSS are not penalised for differing from FSR 4 where they are closer to the scene. The summary shows it after the
+picture fingerprint.
+
+`--save-pictures` (or `KIT_SAVE_PICTURES=1` in a slot's `kit-env.txt`) writes the compared 8-bit frames to
+`pictures/<target>/<slot>-<still|moving>.png`, plus `native-<still|moving>.png` once per target. The target and slot names have
+spaces and punctuation replaced by `_` (e.g. `pictures/1920x1200_B/lite-lossy-still.png`). Full-size PNGs are a few MB each;
+with four slots and nine targets the folder is a few hundred MB.
+
 ## Run it
 
 On the Ayaneo 2, AC power, nothing else running. Stop any tool that pins the power limit (the 30 W ryzenadj watchdog, or set
@@ -46,6 +59,7 @@ SimpleDeckyTDP to 15 W for the last pass), or the 15w pass measures 30 W:
 cd <this folder>
 bash run-ayaneo.sh                        # three passes of 40 minutes: base, wave32, 15w (asks for the sudo password once)
 PASSES="base wave32" bash run-ayaneo.sh   # without the power pass; MINUTES=60 for longer passes
+bash run-ayaneo.sh --save-pictures        # also pictures/<target>/<slot>-<scene>.png for eyeballing
 ```
 
 | Pass | What changes |

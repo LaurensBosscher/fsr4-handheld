@@ -24,7 +24,7 @@ done
 for name in $TIMED; do
     slot=$name
     case $name in
-        full-exact) slot=0-amd-fsr4 ;;
+        full-exact) slot=0-amd-fsr4; mkdir -p "$OUT/dlls/0-amd-fsr4" && cp -r "$B/full-exact/." "$OUT/dlls/0-amd-fsr4/" ;;
         fsr31)      mkdir -p "$OUT/dlls/fsr31" && cp -r "$B/full-exact/." "$OUT/dlls/fsr31/"
                     printf 'KIT_FFX_VERSION=3.1\n' > "$OUT/dlls/fsr31/kit-env.txt" ;;      # the DLL's FSR 3.1.5 version, not its FSR 4
         xess)       [ -f "$R/.cache/dl/xess/bin/libxess.dll" ] || { echo "no .cache/dl/xess/bin/libxess.dll: run scripts/bootstrap.sh first" >&2; exit 1; }
