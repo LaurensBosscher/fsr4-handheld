@@ -35,6 +35,15 @@ def safe(s):
     return "".join(c if c.isalnum() or c in "-." else "_" for c in s)
 
 
+def find(folder, name):
+    """folder/name, matched case-insensitively (the kit writes to NTFS, which may change the case of names)."""
+    if os.path.isdir(folder):
+        for n in os.listdir(folder):
+            if n.lower() == name.lower():
+                return os.path.join(folder, n)
+    return os.path.join(folder, name)
+
+
 def luma(path):
     a = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0
     return a @ np.array([0.2126, 0.7152, 0.0722])
@@ -86,11 +95,11 @@ def crop_box(native, w=256, h=160):
 
 
 def sheet(pdir, tgt, scene, slots, out, labels):
-    nat = os.path.join(pdir, f"native-{scene}.png")
+    nat = find(pdir, f"native-{scene}.png")
     if not os.path.exists(nat):
         return None
     box = crop_box(luma(nat))
-    tiles = [("native", nat)] + [(labels.get(s, s), os.path.join(pdir, f"{safe(s)}-{scene}.png")) for s in slots]
+    tiles = [("native", nat)] + [(labels.get(s, s), find(pdir, f"{safe(s)}-{scene}.png")) for s in slots]
     tiles = [(n, p) for n, p in tiles if os.path.exists(p)]
     w, h = (box[2] - box[0]) * 2, (box[3] - box[1]) * 2
     img = Image.new("RGB", (len(tiles) * (w + 6), h + 22), (32, 32, 32))
@@ -120,7 +129,7 @@ def main():
     print("| target | slot | ms | SSIM | PSNR dB | speedup | kept | value | pareto |")
     print("|---|---|---:|---:|---:|---:|---:|---:|:---:|")
     for tgt in ORDER:
-        pdir = os.path.join(pics, safe(tgt))
+        pdir = find(pics, safe(tgt))
         rows = []
         for s in slots:
             v = times.get((tgt, s))
@@ -128,7 +137,7 @@ def main():
                 continue
             q = []
             for sc in SCENES:
-                a, b = os.path.join(pdir, f"native-{sc}.png"), os.path.join(pdir, f"{safe(s)}-{sc}.png")
+                a, b = find(pdir, f"native-{sc}.png"), find(pdir, f"{safe(s)}-{sc}.png")
                 if os.path.exists(a) and os.path.exists(b):
                     q.append(ssim(luma(a), luma(b)))
             rows.append([s, statistics.median(v), min(q) * 100 if q else None, psnr.get((tgt, s))])
