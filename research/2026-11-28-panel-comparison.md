@@ -102,3 +102,39 @@ Then pull `~/pkit/pictures`, `~/pkit/results-raw.txt` and run:
 python3 kit/panel_score.py <pulled kit folder> --filter bilinear
 python3 kit/panel_score.py <pulled kit folder> --filter lanczos
 ```
+
+
+## Sweep targets and NGX preset mapping (2026-11-28)
+
+`--sweep-targets` adds 16 targets: 1280x800, 1440x900, 1680x1050, 1920x1200 at Q/B/P/UP. Render size is
+floor(out/ratio) per axis, then rounded **down to even** (FSR/DLSS texture sizes); e.g. 1920x1200 B = 1128x704,
+1680x1050 B = 988x616, 1280x800 Q = 852x532. Jitter phases are Q18, B16, P32, UP72: B keeps the kit's and
+`--panel-targets`' 16 rather than FSR's ceil(8*1.7^2)=23, so B is comparable across target sets; Q/P/UP already equal
+FSR's formula. It works with `--panel 1920x1200` (world scaled to the panel) and `--save-pictures`.
+
+**NGX `PerfQualityValue`** is now per preset instead of always 1. Values from NVIDIA's `nvsdk_ngx_defs.h`
+(`NVSDK_NGX_PerfQuality_Value`): MaxPerf=0 (Performance), Balanced=1, MaxQuality=2 (Quality), UltraPerformance=3,
+UltraQuality=4, DLAA=5. Mapping: B=1, P=0, Q=2, UP=3, native=5. This matches OptiScaler's FSR→DLSS thresholds in
+`research/2026-11-28-router-ngx.md` for B/P/UP. The HelixSR 3.4.1 log's `create:` line reports sizes, flags and
+`network output: ... (helixsr.ini [Upscaling] NetworkResolution)` but not `PerfQualityValue`; the enum values were
+confirmed against NVIDIA's public header.
+
+The previous run's 800p Quality anomaly (HLX DLSS moving SSIM 64.7 vs 83.8 at Balanced, still fine) happened while
+**both** bugs were present: the panel MV textures were over-scaled by psx=1.5 (now fixed) and Q was sent as
+`PerfQualityValue=1` (Balanced) with a 1.5x render size. Either can disturb motion/history; the MV error is the more
+likely dominant cause of a 60-point moving-only collapse, while the PQ mismatch could additionally make HelixSR pick
+a network/ratio meant for Balanced [INFERENCE]. Rerun with both fixes to separate them; no device run was made here.
+
+`build/skit` contains only `hlxd` (helixsr.ini: `DeepReuse=1:4`, `NetworkResolution=fast`) and `hlxd-full`
+(`HELIXSR_DLL_FROM=hlxd`, `HELIXSR_INI=Upscaling/NetworkResolution=full`); `hlxd` needs helixsr.dll copied on the
+device from `~/HelixSR/v3.4.1/HelixSR/helixsr.dll` (note in the slot). No `0-amd-fsr4`: P lines against full FSR 4
+are absent, but G lines and native pictures are produced normally.
+
+```
+tar cf - -C build/skit . | ssh lbosscher@192.168.1.115 'rm -rf ~/skit && mkdir -p ~/skit && tar xf - -C ~/skit'
+ssh lbosscher@192.168.1.115 'cp ~/HelixSR/v3.4.1/HelixSR/helixsr.dll ~/skit/dlls/hlxd/'
+ssh -t lbosscher@192.168.1.115 'cd ~/skit && PROTON_PREFIX=$HOME/.cache/fsr4-hybrid-pfx bash run-proton.sh "$PWD" --panel 1920x1200 --sweep-targets --save-pictures --no-questions --minutes 15'
+```
+
+15 minutes: 16 targets are ~71 s per slot at the measured 9-target/40 s rate, two slots ~142 s per round, so 15 min
+leaves ~6 rounds plus warm-up and retiming (>=3 required).

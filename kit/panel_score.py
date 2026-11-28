@@ -21,8 +21,11 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-TARGETS = ["1920x1200 B", "1920x1200 P", "1920x1200 UP",
-           "1280x800 Q", "1280x800 B", "1280x800 P", "1280x800 UP", "1280x800 native"]
+TARGETS = ["1280x800 Q", "1280x800 B", "1280x800 P", "1280x800 UP",
+           "1440x900 Q", "1440x900 B", "1440x900 P", "1440x900 UP",
+           "1680x1050 Q", "1680x1050 B", "1680x1050 P", "1680x1050 UP",
+           "1920x1200 Q", "1920x1200 B", "1920x1200 P", "1920x1200 UP",
+           "1280x800 native"]
 SCENES = ("still", "moving")
 FILTERS = {"bilinear": Image.BILINEAR, "lanczos": Image.LANCZOS}
 

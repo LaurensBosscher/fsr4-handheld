@@ -50,6 +50,13 @@ picture fingerprint.
 spaces and punctuation replaced by `_` (e.g. `pictures/1920x1200_B/lite-lossy-still.png`). Full-size PNGs are a few MB each;
 with four slots and nine targets the folder is a few hundred MB.
 
+## Target sets
+
+`--sweep-targets` selects 16 targets: 1280x800, 1440x900, 1680x1050 and 1920x1200 at Q/B/P/UP. Render size is
+floor(output/ratio) per axis rounded down to even; jitter phases are Q18/B16/P32/UP72 (B stays 16, as in
+`--panel-targets`). It works with `--panel 1920x1200` and `--save-pictures`. HLX DLSS gets the matching NGX
+`PerfQualityValue` per preset (Quality=2 MaxQuality, Balanced=1, Performance=0 MaxPerf, UP=3, native=5 DLAA).
+
 ## Panel comparison
 
 `--panel WxH` (`KIT_PANEL=WxH`) scales the scene so every output shows the panel's field of view: world coordinates are
