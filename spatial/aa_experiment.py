@@ -140,7 +140,7 @@ class Bench:
         target = self.tmp / f'{name}.spv'
         subprocess.run(['glslangValidator', '-V', '--target-env', 'vulkan1.2', f'-I{self.tmp}',
                         f'-I{self.args.headers}', f'-I{self.args.smaa}',
-                        *[f'-D{x}=1' for x in defines], source, '-o', target],
+                        *[f'-D{x}' if '=' in x else f'-D{x}=1' for x in defines], source, '-o', target],
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(['spirv-val', '--target-env', 'vulkan1.2', target], check=True)
         return self.path(target)

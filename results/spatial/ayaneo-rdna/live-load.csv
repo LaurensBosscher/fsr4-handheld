@@ -1,0 +1,9 @@
+scene,variant,gpu_ms,p95_ms,rgb_rmse,motion_rmse,wire_rmse,fence_rmse,max_delta_vs_off
+openarena,fsr1,1.0495999999999999,1.14402,,,,,
+openarena,mako,0.5963700000000001,0.6932799999999999,,,,,
+openarena,off,0.9766900000000001,1.0990000000000002,,,,,
+openarena,plain,1.18397,1.47374,,,,,
+openarena,guided,1.2677,1.4975999999999998,,,,,
+openarena,pair-fold,0.72336,0.83624,,,,,
+openarena,pair-fold-plain,1.04725,1.2010399999999999,,,,,
+openarena,pair-fold-guided,1.19772,1.26856,,,,,

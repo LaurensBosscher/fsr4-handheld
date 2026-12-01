@@ -1,6 +1,6 @@
 # Spatial upscaling on handheld GPUs
 
-The goal is a practical FSR 1 alternative for the Ayaneo 2 and similar devices: a color-only scaler for games with their own AA, and an optional spatial AA preset for older games without it. The experiments below use the laptop's **Radeon 8060S**. They are not performance claims for the Ayaneo's Radeon 680M.
+The goal is a practical FSR 1 alternative for the Ayaneo 2 and similar devices: a color-only scaler for games with their own AA, and an optional spatial AA preset for older games without it. See the [latest 680M frontier](#ayaneo-2-frontier-after-rdna2-tuning); the earlier laptop benchmark below is a separate Radeon 8060S run.
 
 ## Quality vs. performance · 800p → 1200p
 
@@ -96,6 +96,68 @@ preclude adjustable sharpening for games whose existing AA looks soft.
 [Summary and regional errors](../../results/spatial/ayaneo-guidance.csv) ·
 [Per-run timings](../../results/spatial/ayaneo-guidance-timings.tsv).
 
+## Ayaneo 2 frontier after RDNA2 tuning
+
+**Horizontal phase reuse moved the quality end of the frontier from 1.007 to 0.754 ms without
+changing any RGB pixel on the 12 controlled frames.** MAKO FP16 remains the fastest option.
+The optimized no-sharpen SMAA path also beats the LS1 Performance (setting 0) point on both
+plotted axes in this test. That comparison is not a claim about perceptual sharpness or every game.
+
+![Ayaneo 2 controlled reconstruction quality versus GPU time, before and after phase reuse](../../docs/img/ayaneo-rdna-pareto.png)
+
+| # | Pipeline | Controlled GPU ms ↓ | RGB RMSE ↓ | Motion error ↓ | OpenArena GPU ms ↓ | OpenArena p95 ↓ | Frontier |
+|---:|---|---:|---:|---:|---:|---:|:---:|
+| 1 | FSR 1 + RCAS | 0.991 | 4.811 | 6.803 | 1.048 | 1.172 | — |
+| 2 | MAKO FP16 | 0.582 | 4.358 | 5.836 | 0.655 | 0.849 | Yes |
+| 3 | LS1 Performance (setting 0) | 0.926 | 4.097 | 5.573 | 0.920 | 1.064 | — |
+| 4 | Cross12 + RCAS | 0.931 | 5.895 | 8.727 | 0.965 | 1.209 | — |
+| 5 | SMAA → Cross12, sharpening off | 1.007 | 3.177 | 4.506 | 0.970 | 1.207 | — |
+| 6 | SMAA → Cross12 → RCAS | 1.209 | 3.941 | 5.650 | 1.202 | 1.471 | — |
+| 7 | SMAA → Cross12 → guided RCAS | 1.365 | 3.889 | 5.575 | 1.333 | 1.553 | — |
+| 8 | SMAA → folded phase-paired Cross12 | 0.754 | 3.177 | 4.506 | 0.720 | 0.834 | Yes |
+| 9 | SMAA → phase-paired Cross12 → RCAS | 1.111 | 3.941 | 5.650 | 1.030 | 1.268 | — |
+| 10 | SMAA → phase-paired Cross12 → guided RCAS | 1.174 | 3.889 | 5.575 | 1.171 | 1.326 | — |
+
+These are 1280×800 → 1920×1200 native Vulkan benchmarks on the 680M, on battery with GPU power
+management set to `auto`. LS1 uses the installed Lossless Scaling shader via D3D11/Proton/DXVK;
+capture and presentation are excluded. Each mode used the same 12 controlled and three OpenArena
+input frames, with three launches per frame. Each launch has eight warm-ups and 32 timed samples.
+The time columns aggregate per-launch medians (or p95s) first across repeats and then across frames.
+Quality is scored on the controlled reference only. The OpenArena timing block resumed after an
+interrupted Proton run; the incomplete block is excluded.
+
+### What changed
+
+- **Reuse, not fewer effective taps.** At exact 1.5×, shade adjacent triplets with shared source
+  loads, luma and bounds. The third pixel also reuses most of the pair's footprint. Fold the outer
+  rows to their two real taps. Both sharpened variants were also pixel-identical on the controlled
+  frames. The OpenArena differences were at most one RGB code value with sharpening off, and two
+  with plain or guided RCAS.
+- **Fusion and search tuning did not justify a change.** The separate instrumented OpenArena
+  profiles put the baseline scale interval at about 0.582 ms and the pair-only interval at 0.388 ms.
+  Fusing the SMAA blend into a 24×24 Cross12 LDS tile was slower end to end. Wave32/wave64,
+  smaller weight groups and shorter orthogonal searches did not consistently speed up the
+  pipeline. Shortening search also changed some OpenArena pixels by up to 34 code values.
+
+### With a game rendering
+
+The same GPU processed the replay inputs while OpenArena rendered `oa_dm3` in a separate headless
+Gamescope session with the `radeonsi` Rembrandt renderer. This is contention testing, not the
+game's own frame time; each replay frame and mode was run six times.
+
+| SMAA path | Baseline GPU ms ↓ | Phase reuse GPU ms ↓ | Baseline p95 ↓ | Phase reuse p95 ↓ |
+|---|---:|---:|---:|---:|
+| Sharpening off | 0.977 | 0.723 | 1.099 | 0.836 |
+| Plain RCAS | 1.184 | 1.047 | 1.474 | 1.201 |
+| Guided RCAS | 1.268 | 1.198 | 1.498 | 1.269 |
+
+[Screening summary](../../results/spatial/ayaneo-rdna/screen.csv) ·
+[Pass profiles](../../results/spatial/ayaneo-rdna/stages.csv) ·
+[Confirmation summary](../../results/spatial/ayaneo-rdna/confirm.csv) ·
+[Live-load summary](../../results/spatial/ayaneo-rdna/live-load.csv).
+Per-frame scores, timing runs and boundary checks are in the same results directory.
+The phase-paired kernel is a benchmark candidate; no Gamescope preset was changed.
+
 ## Data and credit
 
 - [Paired per-frame data](../../results/spatial/paired.csv) · [MAKO calibration](../../results/spatial/calibration.csv) · [40-screenshot summary](../../results/spatial/screenshot-summary.csv). Regenerate the plot and table with `python tools/spatial_pareto.py` (Matplotlib).
@@ -122,3 +184,30 @@ This command uses the corrected guided strength; the historical chart uses the c
 rerun. For the one-read experiment, build the blend shader with `SMAA_BLEND` + `SMAA_BLEND_GUIDANCE`
 and the post shader with `SMAA_POSTMASK` + `SMAA_POSTMASK_GUIDANCE`, using the runner's prepared SMAA
 include. Run that pair with `SPATIAL_SMAA_GUIDANCE_ALPHA=1` and `SPATIAL_RCAS_STOPS=0.777`.
+
+### Rerun the Ayaneo sweep
+
+Prepare the pinned shader modules and input frames on a workstation, then copy the generated kit,
+the native `aa-bench-rdna` build, and `spatial/rdna_ab.py` to the Ayaneo. For the LS1 control, build
+[`spatial/ls1.cpp`](../../spatial/ls1.cpp) as `ls1.exe` with LLVM-MinGW (`-std=c++20 -O2 -static -ld3d11`)
+and use the installed Lossless Scaling build with SHA-256
+`626b196d799606cd4250b7b29e04228692ab70cf56a5d1bbb56d748c8219f0eb`. No Lossless Scaling binaries are included.
+
+```sh
+# Workstation
+python -m spatial.rdna_ab prepare results/spatial/learned-1.5.npy GAMESCOPE_SHADER_DIR \
+  SMAA_UPSTREAM_DIR PINNED_MAKO_SHADER OPENARENA_AA_OFF.mkv KIT
+c++ -std=c++20 -O2 spatial/aa_bench.cpp -lvulkan -o KIT/aa-bench-rdna
+
+# Ayaneo, after copying the kit and runner
+python3 rdna_ab.py run KIT RESULTS --images
+
+# Workstation, after copying RESULTS back
+python -m spatial.rdna_ab score RESULTS --images
+python -m tools.spatial_rdna_frontier results/spatial/ayaneo-rdna/confirm.csv docs/img/ayaneo-rdna-pareto.png
+```
+
+Use `--modes` for the finalist subset, `--profile` in a separate run for stage timings, or
+[`run-openarena-load.sh`](../../spatial/run-openarena-load.sh) to run a benchmark with a separate
+OpenArena instance rendering. The fixture requires the bundled 0.8.8 demo captured natively at 1280×800
+without AA; it is not included.

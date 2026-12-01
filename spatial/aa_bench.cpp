@@ -59,6 +59,7 @@ struct Planned {
     const Image* write = nullptr;
     std::array<uint32_t, 16> constants{};
     uint32_t tile = 16;
+    uint32_t tileHeight = 0, overhangX = 0;
 };
 
 static std::array<uint32_t, 16> easuConstants(vk::Extent3D in, vk::Extent3D out) {
@@ -94,7 +95,9 @@ int main(int argc, char** argv) try {
                      "  edge/weights/blend run at input size before scale, at output size after it.\n"
                      "  SPATIAL_RCAS_STOPS / SPATIAL_POST_STRENGTH / SPATIAL_POST_TILE feed the post stage.\n"
                      "  SPATIAL_SCALE_EASU=1 forces EASU constants when a table is supplied.\n"
-                     "  SPATIAL_SCALE_TILE=8|16 and SPATIAL_SCALE_STRENGTH select the scale tile and con[3].w.\n";
+                     "  SPATIAL_SCALE_TILE=8|16 and SPATIAL_SCALE_STRENGTH select the scale tile and con[3].w.\n"
+                     "  SPATIAL_SCALE_LAYOUT=pair|fused selects a specialized 1.5x dispatch layout.\n"
+                     "  SPATIAL_WEIGHT_TILE=8|16, SPATIAL_WEIGHT_WAVE=32|64 and SPATIAL_PROFILE=1 are optional.\n";
         return 2;
     }
     auto size = [](const char* w, const char* h) {
@@ -169,6 +172,25 @@ int main(int argc, char** argv) try {
         if (tile == "8") scaleTile = 8;
         else if (tile != "16") throw std::runtime_error("SPATIAL_SCALE_TILE must be 8 or 16");
     }
+    const char* layoutEnv = std::getenv("SPATIAL_SCALE_LAYOUT");
+    const std::string_view scaleLayout = layoutEnv ? layoutEnv : "";
+    const bool pairScale = scaleLayout == "pair", fusedScale = scaleLayout == "fused";
+    if (!scaleLayout.empty() && !pairScale && !fusedScale)
+        throw std::runtime_error("SPATIAL_SCALE_LAYOUT must be pair or fused");
+    uint32_t weightTile = 16, weightWave = 0;
+    if (const char* value = std::getenv("SPATIAL_WEIGHT_TILE")) {
+        const std::string_view tile(value);
+        if (tile == "8") weightTile = 8;
+        else if (tile != "16") throw std::runtime_error("SPATIAL_WEIGHT_TILE must be 8 or 16");
+    }
+    if (const char* value = std::getenv("SPATIAL_WEIGHT_WAVE")) {
+        const std::string_view wave(value);
+        if (wave == "32") weightWave = 32;
+        else if (wave == "64") weightWave = 64;
+        else throw std::runtime_error("SPATIAL_WEIGHT_WAVE must be 32 or 64");
+    }
+    if (!hasWeights && (weightTile != 16 || weightWave))
+        throw std::runtime_error("weight scheduling requires a weights stage");
 
     std::vector<char> weightData;
     if (const std::string_view path(argv[7]); path != "-" && path != "none") {
@@ -183,6 +205,11 @@ int main(int argc, char** argv) try {
     }
     const vk::DeviceSize weightBytes = weightData.empty() ? 16 : weightData.size();
     const bool learned = !weightData.empty() && hasScale && !forceEasu;
+    if ((pairScale || fusedScale) && (!learned ||
+        2 * dstSize.width != 3 * srcSize.width || 2 * dstSize.height != 3 * srcSize.height))
+        throw std::runtime_error("specialized dispatch requires learned 1.5x scaling");
+    if (fusedScale && (!hasWeights || !aaPreScale || hasBlend))
+        throw std::runtime_error("fused scaling requires pre-scale weights and no separate blend");
 
     const bool hasArea = std::string_view(argv[8]) != "-" && std::string_view(argv[8]) != "none";
     const bool hasSearch = std::string_view(argv[9]) != "-" && std::string_view(argv[9]) != "none";
@@ -198,7 +225,7 @@ int main(int argc, char** argv) try {
     if (guidanceAlpha && (!hasBlend || !aaPreScale || !hasPostmask))
         throw std::runtime_error("alpha guidance requires pre-scale SMAA and postmask");
 
-    const vk::ApplicationInfo app("aa-bench", 0, nullptr, 0, VK_API_VERSION_1_2);
+    const vk::ApplicationInfo app("aa-bench", 0, nullptr, 0, weightWave ? VK_API_VERSION_1_3 : VK_API_VERSION_1_2);
     auto instance = vk::createInstanceUnique(vk::InstanceCreateInfo({}, &app));
     vk::PhysicalDevice gpu;
     uint32_t queueIndex = 0, timestampBits = 0;
@@ -227,9 +254,25 @@ int main(int argc, char** argv) try {
         features.shaderStorageImageExtendedFormats = true;
     }
     vk::PhysicalDeviceShaderFloat16Int8Features float16;
+    vk::PhysicalDeviceSubgroupSizeControlFeatures subgroupControl;
+    if (weightWave) {
+        if (props.apiVersion < VK_API_VERSION_1_3)
+            throw std::runtime_error("explicit wave size requires Vulkan 1.3");
+        vk::PhysicalDeviceSubgroupSizeControlProperties sizes;
+        vk::PhysicalDeviceProperties2 deviceProps;
+        deviceProps.pNext = &sizes;
+        gpu.getProperties2(&deviceProps);
+        if (!(sizes.requiredSubgroupSizeStages & vk::ShaderStageFlagBits::eCompute) ||
+            weightWave < sizes.minSubgroupSize || weightWave > sizes.maxSubgroupSize)
+            throw std::runtime_error("requested compute wave size not supported");
+        float16.pNext = &subgroupControl;
+    }
     vk::PhysicalDeviceFeatures2 supported;
     supported.pNext = &float16;
     gpu.getFeatures2(&supported);
+    if (weightWave && !subgroupControl.subgroupSizeControl)
+        throw std::runtime_error("explicit wave size requires subgroup size control");
+    subgroupControl.computeFullSubgroups = false;
     float16.shaderInt8 = false;
     auto dev = gpu.createDeviceUnique(vk::DeviceCreateInfo({}, queueInfo, {}, {}, &features, &float16));
     const auto queue = dev->getQueue(queueIndex, 0);
@@ -376,6 +419,7 @@ int main(int argc, char** argv) try {
         case Role::weights:
             if (!edgeMap) throw std::runtime_error("weights requires an earlier edge stage");
             p.read0 = edgeMap; p.read3 = edgeMap; p.write = &*weightsImage;
+            p.tile = weightTile;
             weightMap = &*weightsImage;
             break;
         case Role::blend:
@@ -390,7 +434,16 @@ int main(int argc, char** argv) try {
             p.constants = learned ? detailConstants(phaseFor(currentSize))
                                   : easuConstants(currentSize, dstSize);
             p.constants[15] = scaleStrength;
-            p.tile = scaleTile;
+            p.tile = pairScale || fusedScale ? 24 : scaleTile;
+            if (pairScale) {
+                p.tileHeight = 8;
+                p.overhangX = 1;
+            }
+            if (fusedScale) {
+                if (!weightMap) throw std::runtime_error("fused scaling requires earlier weights");
+                p.read0 = edgeInput;
+                p.read3 = weightMap;
+            }
             break;
         }
         case Role::post:
@@ -419,8 +472,8 @@ int main(int argc, char** argv) try {
     if (currentSize != dstSize || planned.empty())
         throw std::runtime_error("chain output does not match the requested RGBA8 output");
 
-    auto createPipeline = [&](const char* path) {
-        auto f = input(path);
+    auto createPipeline = [&](const Stage& spec) {
+        auto f = input(spec.path.c_str());
         f.seekg(0, std::ios::end);
         const auto n = static_cast<size_t>(f.tellg());
         if (!n || n % 4) throw std::runtime_error("invalid SPIR-V file length");
@@ -428,13 +481,18 @@ int main(int argc, char** argv) try {
         std::vector<uint32_t> code(n / 4);
         f.read(reinterpret_cast<char*>(code.data()), n);
         auto shader = dev->createShaderModuleUnique(vk::ShaderModuleCreateInfo({}, code));
-        const vk::PipelineShaderStageCreateInfo stage({}, compute, *shader, "main");
+        vk::PipelineShaderStageCreateInfo stage({}, compute, *shader, "main");
+        vk::PipelineShaderStageRequiredSubgroupSizeCreateInfo wave;
+        if (weightWave && spec.role == Role::weights) {
+            wave.requiredSubgroupSize = weightWave;
+            stage.pNext = &wave;
+        }
         return dev->createComputePipelineUnique({}, vk::ComputePipelineCreateInfo({}, stage, *pipeLayout)).value;
     };
     std::vector<vk::UniquePipeline> pipelines;
     pipelines.reserve(planned.size());
     for (size_t i = 0; i < planned.size(); ++i) {
-        auto pipe = createPipeline(stages[i].path.c_str());
+        auto pipe = createPipeline(stages[i]);
         planned[i].pipeline = *pipe;
         pipelines.push_back(std::move(pipe));
     }
@@ -470,7 +528,11 @@ int main(int argc, char** argv) try {
 
     auto cmds = dev->createCommandPoolUnique(vk::CommandPoolCreateInfo({}, queueIndex));
     const auto cmd = dev->allocateCommandBuffers(vk::CommandBufferAllocateInfo(*cmds, vk::CommandBufferLevel::ePrimary, 1))[0];
-    constexpr uint32_t warm = 8, samples = 32, queryCount = 2*(warm + samples);
+    constexpr uint32_t warm = 8, samples = 32;
+    const char* profileEnv = std::getenv("SPATIAL_PROFILE");
+    const bool profile = profileEnv && std::string_view(profileEnv) == "1";
+    const uint32_t stride = profile ? stageCount + 1 : 2;
+    const uint32_t queryCount = stride * (warm + samples);
     auto query = dev->createQueryPoolUnique(vk::QueryPoolCreateInfo({}, vk::QueryType::eTimestamp, queryCount));
     using P = vk::PipelineStageFlagBits; using A = vk::AccessFlagBits; using L = vk::ImageLayout;
     auto transition = [&](const Image& image, P before, P after, vk::AccessFlags oldAccess,
@@ -505,19 +567,21 @@ int main(int argc, char** argv) try {
         cmd.bindPipeline(vk::PipelineBindPoint::eCompute, p.pipeline);
         cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *pipeLayout, 0, p.set, {});
         cmd.pushConstants<uint32_t>(*pipeLayout, compute, 0, p.constants);
-        cmd.dispatch((p.write->extent.width + p.tile - 1)/p.tile,
-                     (p.write->extent.height + p.tile - 1)/p.tile, 1);
+        const auto tileY = p.tileHeight ? p.tileHeight : p.tile;
+        cmd.dispatch((p.write->extent.width + p.overhangX + p.tile - 1) / p.tile,
+                     (p.write->extent.height + tileY - 1) / tileY, 1);
     };
-    for (uint32_t i = 0; i < queryCount; i += 2) {
+    for (uint32_t i = 0; i < queryCount; i += stride) {
         cmd.writeTimestamp(P::eComputeShader, *query, i);
         for (size_t s = 0; s < planned.size(); ++s) {
             dispatch(planned[s]);
+            if (profile) cmd.writeTimestamp(P::eComputeShader, *query, i + uint32_t(s) + 1);
             if (s + 1 < planned.size()) {
                 const vk::MemoryBarrier between(A::eShaderWrite, A::eShaderRead | A::eShaderWrite);
                 cmd.pipelineBarrier(P::eComputeShader, P::eComputeShader, {}, between, {}, {});
             }
         }
-        cmd.writeTimestamp(P::eComputeShader, *query, i + 1);
+        if (!profile) cmd.writeTimestamp(P::eComputeShader, *query, i + 1);
         const vk::MemoryBarrier reuse(A::eShaderRead | A::eShaderWrite, A::eShaderWrite);
         cmd.pipelineBarrier(P::eComputeShader, P::eComputeShader, {}, reuse, {}, {});
     }
@@ -532,13 +596,17 @@ int main(int argc, char** argv) try {
     queue.waitIdle();
     const auto ticks = dev->getQueryPoolResults<uint64_t>(*query, 0, queryCount, queryCount*sizeof(uint64_t), sizeof(uint64_t),
         vk::QueryResultFlagBits::e64 | vk::QueryResultFlagBits::eWait).value;
-    std::array<double, samples> timings;
-    const uint64_t mask = ~uint64_t{0} >> (64-timestampBits);
-    for (uint32_t i = 0; i < samples; ++i) {
-        const auto j = 2*(i + warm);
-        timings[i] = double((ticks[j+1] - ticks[j]) & mask) * props.limits.timestampPeriod / 1e6;
-    }
-    std::sort(timings.begin(), timings.end());
+    const uint64_t mask = ~uint64_t{0} >> (64 - timestampBits);
+    const auto summarize = [&](uint32_t start, uint32_t end) {
+        std::array<double, samples> times;
+        for (uint32_t i = 0; i < samples; ++i) {
+            const auto j = stride * (i + warm);
+            times[i] = double((ticks[j + end] - ticks[j + start]) & mask) * props.limits.timestampPeriod / 1e6;
+        }
+        std::sort(times.begin(), times.end());
+        return times;
+    };
+    const auto timings = summarize(0, stride - 1);
     std::ofstream out(argv[2], std::ios::binary);
     out.exceptions(std::ios::failbit | std::ios::badbit);
     out.write(mapping + downloadOffset, bytes(dstSize));
@@ -546,6 +614,13 @@ int main(int argc, char** argv) try {
     dev->unmapMemory(*transferMem);
     std::cout << props.deviceName.data() << ' ' << (timings[15] + timings[16])*.5 << " ms median ("
               << timings[0] << " min, " << timings[30] << " p95)\n";
+    if (profile) {
+        for (uint32_t i = 0; i < stageCount; ++i) {
+            auto stage = summarize(i, i + 1);
+            std::cout << std::string_view(argv[i + 10]).substr(0, std::string_view(argv[i + 10]).find('='))
+                      << '\t' << (stage[15] + stage[16]) * .5 << '\t' << stage[30] << '\n';
+        }
+    }
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
     return 1;

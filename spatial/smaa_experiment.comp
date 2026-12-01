@@ -16,10 +16,13 @@
 //   SMAA_POSTMASK  masked RCAS   binding 0 color, binding 3 weights (AA res)
 //                                -> binding 1 rgb RCAS, attenuated where SMAA blended
 //
-// Every pass is dispatched as 16x16 tiles over the destination image. When
-// SMAA runs before the scale, edge/weights/blend destinations are input sized;
-// when it runs after the scale they are output sized. The image size therefore
-// defines SMAA_RT_METRICS for the resolution that pass works at.
+// Every pass is dispatched as 16x16 tiles over the destination image, except
+// the weights pass when the host selects SMAA_WEIGHT_TILE=8 (8x8 tiles): the
+// workgroup shape always equals the destination tile, so the host dispatches
+// ceil(size / tile) workgroups. When SMAA runs before the scale,
+// edge/weights/blend destinations are input sized; when it runs after the
+// scale they are output sized. The image size therefore defines
+// SMAA_RT_METRICS for the resolution that pass works at.
 //
 // SMAA.hlsl is iryoku/smaa 2.8 (commit 71c806a838bdd7d517df19192a20f0c61b3ca29d,
 // MIT). aa_experiment.py rewrites its three `discard;` statements to
@@ -27,13 +30,43 @@
 // the edge pass overwrites its whole target anyway. Preset HIGH unless the
 // compile line supplies one of the upstream SMAA_PRESET_* defines.
 //
+// SMAA_SHORT_ORTHO is HIGH with only the orthogonal search budget halved
+// (16 -> 8); luma threshold 0.1, diagonal budget 8 and corner rounding 25 stay
+// unchanged. SMAA_WEIGHT_TILE=8|16 selects the weights tile edge and applies
+// to the plain, SMAA_WEIGHTS_SKIP and SMAA_WEIGHTS_COMPACT schedules alike.
+//
 // LUTs are the upstream headers' payload, expanded to RGBA8 by aa_experiment.py:
 //   AreaTex    160x560, RG = area (R8G8 header, rows top to bottom)
 //   SearchTex   64x16, R  = search (R8 header)
 // Both must be sampled with a linear, clamp-to-edge sampler at mip 0.
 
+// SMAA_WEIGHT_TILE is the destination tile edge of the weights pass and the
+// workgroup edge that covers it: 8 or 16, default 16 (the historical size).
+#if defined(SMAA_WEIGHT_TILE) && !defined(SMAA_WEIGHTS)
+#error SMAA_WEIGHT_TILE requires the SMAA_WEIGHTS pass
+#endif
+#ifndef SMAA_WEIGHT_TILE
+#define SMAA_WEIGHT_TILE 16
+#endif
+#if SMAA_WEIGHT_TILE != 8 && SMAA_WEIGHT_TILE != 16
+#error SMAA_WEIGHT_TILE must be 8 or 16
+#endif
+
+// SMAA_SHORT_ORTHO supplies HIGH's threshold, diagonal and corner values
+// itself, so it cannot be combined with an upstream preset.
+#if defined(SMAA_SHORT_ORTHO) && !defined(SMAA_WEIGHTS)
+#error SMAA_SHORT_ORTHO requires the SMAA_WEIGHTS pass
+#endif
+#if defined(SMAA_SHORT_ORTHO) && (defined(SMAA_PRESET_LOW) || \
+    defined(SMAA_PRESET_MEDIUM) || defined(SMAA_PRESET_HIGH) || \
+    defined(SMAA_PRESET_ULTRA))
+#error SMAA_SHORT_ORTHO supplies its own preset values
+#endif
+
 #ifdef SMAA_POSTMASK_QUAD
 layout(local_size_x=64) in;
+#elif defined(SMAA_WEIGHTS)
+layout(local_size_x=SMAA_WEIGHT_TILE, local_size_y=SMAA_WEIGHT_TILE) in;
 #else
 layout(local_size_x=16, local_size_y=16) in;
 #endif
@@ -54,8 +87,17 @@ layout(binding=3) uniform sampler2D weights;
 #if defined(SMAA_EDGE) || defined(SMAA_WEIGHTS) || defined(SMAA_BLEND)
 #define SMAA_GLSL_4 1
 #if !defined(SMAA_PRESET_LOW) && !defined(SMAA_PRESET_MEDIUM) && \
-    !defined(SMAA_PRESET_HIGH) && !defined(SMAA_PRESET_ULTRA)
+    !defined(SMAA_PRESET_HIGH) && !defined(SMAA_PRESET_ULTRA) && \
+    !defined(SMAA_SHORT_ORTHO)
 #define SMAA_PRESET_HIGH 1
+#endif
+#if defined(SMAA_SHORT_ORTHO)
+// HIGH with only the orthogonal search budget halved; diagonal search stays
+// enabled at 8 steps, the 0.1 luma threshold and corner rounding 25 are HIGH.
+#define SMAA_THRESHOLD 0.1
+#define SMAA_MAX_SEARCH_STEPS 8
+#define SMAA_MAX_SEARCH_STEPS_DIAG 8
+#define SMAA_CORNER_ROUNDING 25
 #endif
 // Upstream explicitly allows a uniform here. It is (1/w, 1/h, w, h) of the
 // resolution this pass writes.
@@ -99,7 +141,7 @@ void storeWeights(ivec2 p) {
 // Inspired by iMMERSE: group all edge work before evaluating the SMAA search.
 // Ballot batches one reservation per subgroup; isolated edges are retained.
 shared uint edgeCount;
-shared uint edgeLanes[256];
+shared uint edgeLanes[gl_WorkGroupSize.x * gl_WorkGroupSize.y];
 
 void main() {
     ivec2 size = imageSize(dst);
@@ -123,7 +165,8 @@ void main() {
 
     if (i < edgeCount) {
         uint lane = edgeLanes[i];
-        ivec2 dstPixel = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(lane % 16, lane / 16);
+        ivec2 dstPixel = ivec2(gl_WorkGroupID.xy) * ivec2(gl_WorkGroupSize.xy) +
+                         ivec2(lane % gl_WorkGroupSize.x, lane / gl_WorkGroupSize.x);
         smaaMetrics = vec4(1.0 / vec2(size), vec2(size));
         storeWeights(dstPixel);
     }

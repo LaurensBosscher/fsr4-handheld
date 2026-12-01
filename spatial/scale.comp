@@ -38,6 +38,27 @@ layout(push_constant) uniform Params {
 #ifdef LEARNED
 layout(binding=2, std430) readonly buffer FilterTable { vec4 weights[]; };
 #endif
+
+#ifdef SMAA_FUSED_BLEND
+#if !defined(LEARNED)
+#error SMAA_FUSED_BLEND shades with learned()
+#endif
+#if defined(ONE_PIXEL) || defined(REUSE_TILE) || defined(CROSS12_PAIR)
+#error SMAA_FUSED_BLEND uses the 64-invocation 24x24 layout
+#endif
+#endif
+
+#ifdef CROSS12_PAIR
+#if !defined(LEARNED)
+#error CROSS12_PAIR shades with learned()
+#endif
+#if defined(ONE_PIXEL) || defined(REUSE_TILE) || defined(SMAA_FUSED_BLEND)
+#error CROSS12_PAIR uses the 64-invocation 24x8 layout
+#endif
+#if defined(SOFT_ROUTE) || defined(SELECTIVE_DETAIL) || defined(CHROMA_DETAIL) || defined(FUSED_DETAIL)
+#error CROSS12_PAIR does not implement the optional detail modifiers
+#endif
+#endif
 #endif
 
 #define A_GPU 1
@@ -79,6 +100,12 @@ void CasInput(inout float r,inout float g,inout float b) { r*=r; g*=g; b*=b; }
 #endif
 #ifdef SGSR_CONTROL
 #include "sgsr1.h"
+#endif
+
+#ifdef SMAA_FUSED_BLEND
+// SMAA neighbourhood blending into the 20x20 shared source window of this
+// 24x24 output tile; detailFetch() then reads the blended texels.
+#include "smaa_blend_tile.glsl"
 #endif
 
 #if defined(LANCZOS)
@@ -128,6 +155,25 @@ vec4 cubicWeights(float t) {
 float residual(vec4 y0, vec4 y1, vec4 y2, vec4 y3, int group) {
     vec4 anchor=vec4(y1.y);
     int k=4*group;
+#ifdef CROSS12_FOLDED
+    // Rows 0 and 3 are folded to two horizontal taps; their table lanes x/w
+    // are zero. The weight sums stay in the table, so this only drops the
+    // duplicated-tap multiplies.
+#ifdef RESIDUAL_FP16
+    f16vec2 base=f16vec2(y1.y);
+    f16vec2 outer=f16vec2(y0.y,y0.z)-base;
+    outer*=f16vec2(weights[k].y,weights[k].z);
+    outer=fma(f16vec2(y3.y,y3.z)-base,f16vec2(weights[k+3].y,weights[k+3].z),outer);
+    f16vec4 inner=f16vec4(y1-anchor)*f16vec4(weights[k+1]);
+    inner=fma(f16vec4(y2-anchor),f16vec4(weights[k+2]),inner);
+    return dot(vec2(outer),vec2(1))+dot(vec4(inner),vec4(1));
+#else
+    return dot(vec2(y0.y,y0.z)-y1.y,weights[k].yz)
+          +dot(y1-anchor,weights[k+1])
+          +dot(y2-anchor,weights[k+2])
+          +dot(vec2(y3.y,y3.z)-y1.y,weights[k+3].yz);
+#endif
+#else
 #ifdef RESIDUAL_FP16
     f16vec4 acc=f16vec4(y0-anchor)*f16vec4(weights[k]);
     acc=fma(f16vec4(y1-anchor),f16vec4(weights[k+1]),acc);
@@ -138,6 +184,7 @@ float residual(vec4 y0, vec4 y1, vec4 y2, vec4 y3, int group) {
     return dot(y0-anchor,weights[k])+dot(y1-anchor,weights[k+1])
           +dot(y2-anchor,weights[k+2])+dot(y3-anchor,weights[k+3]);
 #endif
+#endif
 }
 
 #ifdef REUSE_TILE
@@ -145,7 +192,9 @@ shared vec4 sourceTile[19*19];
 ivec2 tileOrigin;
 #endif
 vec3 detailFetch(ivec2 p, ivec2 hi) {
-#ifdef REUSE_TILE
+#ifdef SMAA_FUSED_BLEND
+    return fusedFetch(p);
+#elif defined(REUSE_TILE)
     ivec2 q=p-tileOrigin;
     return sourceTile[q.y*19+q.x].rgb;
 #else
@@ -157,7 +206,21 @@ void detailRow(ivec2 base, int y, ivec2 hi, vec4 wx, out vec3 color, out vec4 lu
                out vec3 middleLeft, out vec3 middleRight) {
     vec3 b=detailFetch(base+ivec2(0,y),hi);
     vec3 c=detailFetch(base+ivec2(1,y),hi);
-#ifdef CROSS12
+    const vec3 y709=vec3(0.2126,0.7152,0.0722);
+#ifdef CROSS12_FOLDED
+    if (y==-1 || y==2) {
+        // Explicit two-tap row: the corner weights are already in the middle
+        // lanes of the table, so one sum and one fma per tap reproduce the
+        // folded kernel without the duplicated-tap multiplies.
+        luma=vec4(0.0,dot(b,y709),dot(c,y709),0.0);
+        middleLeft=b;
+        middleRight=c;
+        color=b*(wx.x+wx.y)+c*(wx.z+wx.w);
+        return;
+    }
+    vec3 a=detailFetch(base+ivec2(-1,y),hi);
+    vec3 d=detailFetch(base+ivec2(2,y),hi);
+#elif defined(CROSS12) || defined(CROSS12_PAIR)
     bool outer=y==-1 || y==2;
     vec3 a=outer ? b : detailFetch(base+ivec2(-1,y),hi);
     vec3 d=outer ? c : detailFetch(base+ivec2(2,y),hi);
@@ -165,7 +228,6 @@ void detailRow(ivec2 base, int y, ivec2 hi, vec4 wx, out vec3 color, out vec4 lu
     vec3 a=detailFetch(base+ivec2(-1,y),hi);
     vec3 d=detailFetch(base+ivec2(2,y),hi);
 #endif
-    const vec3 y709=vec3(0.2126,0.7152,0.0722);
     luma=vec4(dot(a,y709),dot(b,y709),dot(c,y709),dot(d,y709));
     middleLeft=b;
     middleRight=c;
@@ -271,6 +333,130 @@ vec3 learned(ivec2 pos, ivec2 outputSize, int requestedPeriod) {
     return rgb+clamp(detail,-0.05,0.05);
 #endif
 }
+
+#ifdef CROSS12_PAIR
+#if defined(FIXED_PHASE) || defined(EXACT_PHASE)
+// 3:2 horizontal phase-pair reuse. A triplet starts at global x=3k-1:
+// 3k-1 (phase 2) and 3k (phase 0) share the same four-tap footprint, and
+// 3k+1 (phase 1) overlaps three of those columns. Eight triplets and eight
+// rows make one 24x8 workgroup of 64 lanes; the host dispatches
+// ceil((width+1)/24) x ceil(height/8) workgroups.
+vec3 pairFetch(int x, int y, ivec2 last) {
+    return texelFetch(src,clamp(ivec2(x,y),ivec2(0),last),0).rgb;
+}
+
+void pairRowOuter(int bx, int sy, ivec2 last, vec4 wxA, vec4 wxB, vec4 wxC,
+                  out vec3 rA, out vec3 rB, out vec3 rC,
+                  out vec4 yA, out vec4 yB, out vec4 yC) {
+    vec3 c1=pairFetch(bx,sy,last);
+    vec3 c2=pairFetch(bx+1,sy,last);
+    vec3 c3=pairFetch(bx+2,sy,last);
+    const vec3 y709=vec3(0.2126,0.7152,0.0722);
+    float l1=dot(c1,y709), l2=dot(c2,y709), l3=dot(c3,y709);
+#ifdef CROSS12_FOLDED
+    rA=c1*(wxA.x+wxA.y)+c2*(wxA.z+wxA.w);
+    rB=c1*(wxB.x+wxB.y)+c2*(wxB.z+wxB.w);
+    rC=c2*(wxC.x+wxC.y)+c3*(wxC.z+wxC.w);
+    yA=vec4(0.0,l1,l2,0.0);
+    yB=yA;
+    yC=vec4(0.0,l2,l3,0.0);
+#else
+    // Same association as detailRow's duplicated-tap Cross12 rows.
+    rA=c1*wxA.x+c1*wxA.y+c2*wxA.z+c2*wxA.w;
+    rB=c1*wxB.x+c1*wxB.y+c2*wxB.z+c2*wxB.w;
+    rC=c2*wxC.x+c2*wxC.y+c3*wxC.z+c3*wxC.w;
+    yA=vec4(l1,l1,l2,l2);
+    yB=yA;
+    yC=vec4(l2,l2,l3,l3);
+#endif
+}
+
+void pairRowInner(int bx, int sy, ivec2 last, vec4 wxA, vec4 wxB, vec4 wxC,
+                  out vec3 rA, out vec3 rB, out vec3 rC,
+                  out vec4 yA, out vec4 yB, out vec4 yC,
+                  out vec3 m1, out vec3 m2, out vec3 m3) {
+    vec3 c0=pairFetch(bx-1,sy,last);
+    vec3 c1=pairFetch(bx,sy,last);
+    vec3 c2=pairFetch(bx+1,sy,last);
+    vec3 c3=pairFetch(bx+2,sy,last);
+    vec3 c4=pairFetch(bx+3,sy,last);
+    const vec3 y709=vec3(0.2126,0.7152,0.0722);
+    float l0=dot(c0,y709), l1=dot(c1,y709), l2=dot(c2,y709),
+          l3=dot(c3,y709), l4=dot(c4,y709);
+    rA=c0*wxA.x+c1*wxA.y+c2*wxA.z+c3*wxA.w;
+    rB=c0*wxB.x+c1*wxB.y+c2*wxB.z+c3*wxB.w;
+    rC=c1*wxC.x+c2*wxC.y+c3*wxC.z+c4*wxC.w;
+    yA=vec4(l0,l1,l2,l3);
+    yB=yA;
+    yC=vec4(l1,l2,l3,l4);
+    m1=c1;
+    m2=c2;
+    m3=c3;
+}
+
+float pairDetail(vec4 y0, vec4 y1, vec4 y2, vec4 y3, int phaseY, int phaseX) {
+    int index=phaseY*3+phaseX;
+#ifdef PHASE_ONLY
+    return residual(y0,y1,y2,y3,index);
+#else
+    float gx=(y1.z-y1.y)+(y2.z-y2.y), gy=(y2.y-y1.y)+(y2.z-y1.z);
+    float ax=abs(gx), ay=abs(gy);
+    int direction=ax>2*ay ? 0 : ay>2*ax ? 1 : gx*gy>=0 ? 2 : 3;
+    float contrast=max(max(y1.y,y1.z),max(y2.y,y2.z))-min(min(y1.y,y1.z),min(y2.y,y2.z));
+    int bucket=contrast<0.015 ? 0 : 1+direction+(contrast>=0.09 ? 4 : 0);
+    return residual(y0,y1,y2,y3,index*9+bucket);
+#endif
+}
+
+void pairStore(int x, int y, ivec2 size, vec3 rgb, vec3 lo, vec3 hi,
+               vec4 y0, vec4 y1, vec4 y2, vec4 y3, int phaseY, int phaseX) {
+    if (x<0 || x>=size.x || y>=size.y) return;
+    vec3 margin=(hi-lo)*0.125;
+    float detail=pairDetail(y0,y1,y2,y3,phaseY,phaseX);
+    imageStore(dst,ivec2(x,y),vec4(clamp(rgb,lo-margin,hi+margin)+clamp(detail,-0.05,0.05),1));
+}
+
+void pairTriplet(int k, int y, ivec2 size, ivec2 inputSize) {
+    ivec2 last=inputSize-1;
+    int bx=2*k-1;
+    int cellY=y/3;
+    int phaseY=y-cellY*3;
+    int by=y-cellY-1;
+    vec4 wy=exactCubicWeights(phaseY,3);
+    vec4 wxA=exactCubicWeights(2,3);
+    vec4 wxB=exactCubicWeights(0,3);
+    vec4 wxC=exactCubicWeights(1,3);
+
+    vec3 rA,rB,rC;
+    vec4 yA,yB,yC;
+    vec4 Y0A,Y0B,Y0C,Y1A,Y1B,Y1C,Y2A,Y2B,Y2C,Y3A,Y3B,Y3C;
+    vec3 rgbA=vec3(0), rgbB=vec3(0), rgbC=vec3(0);
+    vec3 m1,m2,m3,n1,n2,n3;
+
+    pairRowOuter(bx,by-1,last,wxA,wxB,wxC,rA,rB,rC,yA,yB,yC);
+    Y0A=yA; Y0B=yB; Y0C=yC;
+    rgbA=rA*wy.x; rgbB=rB*wy.x; rgbC=rC*wy.x;
+    pairRowInner(bx,by,last,wxA,wxB,wxC,rA,rB,rC,yA,yB,yC,m1,m2,m3);
+    Y1A=yA; Y1B=yB; Y1C=yC;
+    rgbA+=rA*wy.y; rgbB+=rB*wy.y; rgbC+=rC*wy.y;
+    pairRowInner(bx,by+1,last,wxA,wxB,wxC,rA,rB,rC,yA,yB,yC,n1,n2,n3);
+    Y2A=yA; Y2B=yB; Y2C=yC;
+    rgbA+=rA*wy.z; rgbB+=rB*wy.z; rgbC+=rC*wy.z;
+    pairRowOuter(bx,by+2,last,wxA,wxB,wxC,rA,rB,rC,yA,yB,yC);
+    Y3A=yA; Y3B=yB; Y3C=yC;
+    rgbA+=rA*wy.w; rgbB+=rB*wy.w; rgbC+=rC*wy.w;
+
+    // Bounded cubic clamps against the 2x2 middle box of the two inner rows.
+    vec3 loAB=min(min(m1,m2),min(n1,n2)), hiAB=max(max(m1,m2),max(n1,n2));
+    vec3 loC=min(min(m2,m3),min(n2,n3)), hiC=max(max(m2,m3),max(n2,n3));
+
+    int x0=3*k-1;
+    pairStore(x0,y,size,rgbA,loAB,hiAB,Y0A,Y1A,Y2A,Y3A,phaseY,2);
+    pairStore(x0+1,y,size,rgbB,loAB,hiAB,Y0B,Y1B,Y2B,Y3B,phaseY,0);
+    pairStore(x0+2,y,size,rgbC,loC,hiC,Y0C,Y1C,Y2C,Y3C,phaseY,1);
+}
+#endif
+#endif
 #else
 vec3 cubic(ivec2 pos, ivec2 outputSize) {
     vec2 size=vec2(textureSize(src,0));
@@ -388,6 +574,43 @@ void pixel(uvec2 p, ivec2 size) {
 }
 
 void main() {
+#ifdef SMAA_FUSED_BLEND
+    // One uniform 24x24 output tile per workgroup. The include stages the
+    // blended 20x20 source window in shared memory and barriers.
+    ivec2 size=imageSize(dst), inputSize=textureSize(src,0);
+    ivec2 origin=ivec2(gl_WorkGroupID.xy)*24;
+    fusedBlendTile(origin,inputSize);
+    int period=int(pc.con[0].x);
+    for (uint i=gl_LocalInvocationIndex;i<576u;i+=64u) {
+        ivec2 p=origin+ivec2(int(i%24u),int(i/24u));
+        if (any(greaterThanEqual(p,size))) continue;
+        imageStore(dst,p,vec4(learned(p,size,period),1));
+    }
+#elif defined(CROSS12_PAIR)
+    ivec2 size=imageSize(dst), inputSize=textureSize(src,0);
+#ifdef FIXED_PHASE
+    const int period=FIXED_PHASE;
+#else
+    int period=int(pc.con[0].x);
+#endif
+#if defined(FIXED_PHASE) || defined(EXACT_PHASE)
+    // One uniform 24x8 output tile: eight horizontal triplets by eight rows.
+    if (period==3 && all(equal(2*size,3*inputSize))) {
+        uint lane=gl_LocalInvocationIndex;
+        int k=int(gl_WorkGroupID.x)*8+int(lane%8u);
+        int y=int(gl_WorkGroupID.y)*8+int(lane/8u);
+        if (y<size.y) pairTriplet(k,y,size,inputSize);
+        return;
+    }
+#endif
+    // Other ratios keep the generic path over this dispatch's 24x8 tile.
+    ivec2 origin=ivec2(gl_WorkGroupID.xy)*ivec2(24,8);
+    for (uint i=gl_LocalInvocationIndex;i<192u;i+=64u) {
+        ivec2 p=origin+ivec2(int(i%24u),int(i/24u));
+        if (any(greaterThanEqual(p,size))) continue;
+        imageStore(dst,p,vec4(learned(p,size,period),1));
+    }
+#else
 #ifdef REUSE_TILE
     ivec2 origin=ivec2(gl_WorkGroupID.xy)*16;
     int period=int(pc.con[0].x);
@@ -411,6 +634,7 @@ void main() {
     pixel(p+uvec2(8,0),size);
     pixel(p+uvec2(8,8),size);
     pixel(p+uvec2(0,8),size);
+#endif
 #endif
 }
 #endif
