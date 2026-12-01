@@ -16,7 +16,7 @@ The numbered points correspond to the table below. **Lower is better on both axe
 | 2 | Cross12 + RCAS | 0.337 | 5.89 | 8.72 | 0.341 | — |
 | 3 | Cross12 + directional luma | 0.337 | 5.74 | 8.55 | 0.356 | — |
 | 4 | SMAA → Cross12 → RCAS | 0.545 | 3.95 | 5.66 | 0.530 | Yes |
-| 5 | SMAA → Cross12 → guided RCAS | 0.554 | 3.15 | 4.49 | 0.546 | Yes |
+| 5 | SMAA → Cross12 (RCAS inactive) | 0.554 | 3.15 | 4.49 | 0.546 | Yes |
 | 6 | Cross12 → SMAA → RCAS | 0.796 | 5.03 | 7.25 | 0.758 | — |
 | 7 | Cross12 → RCAS → SMAA | 0.801 | 4.92 | 7.22 | 0.691 | — |
 | 8 | MAKO FP32 | 0.191 | 4.36 | 5.84 | 0.194 | — |
@@ -27,7 +27,9 @@ The numbered points correspond to the table below. **Lower is better on both axe
 **Settings.** Stock FSR 1 uses EASU + RCAS at 0.10 stops. Cross12 uses 0.777 RCAS stops or 0.558 directional-luma gain. SMAA is upstream SMAA 1x High with luma edge detection. In the guided variant, blend weights attenuate RCAS where SMAA treated an edge. [MAKO at `2e7208a`](https://github.com/eugeniosegala/MAKO/blob/2e7208a6e9f21f1c842683441d822228980a24f5/engine/mako-render/src/shaders/spatial_scaling.comp) is a separate comparator, with its original 8×8 workgroup and fused cubic reconstruction, anti-ringing and sharpening. Only resource bindings and parameter plumbing were adapted. Its GPL-3.0-or-later shader source is not included here.
 
 - **MAKO FP16 is the speed leader.** It took about half the GPU time of Cross12 + RCAS and scored better on this controlled scene. FP32 produced nearly identical errors and ran slower. MAKO could not match Cross12's edge contrast on the reserved gameplay crop even at maximum sharpening: both modes reached about 87% of the target. This is not an equal-sharpness win or evidence that MAKO wins on the 40 screenshots.
-- **SMAA is best before scaling in this test.** AA-guided RCAS had the lowest pixel and motion error. Putting SMAA last improved the controlled scores slightly over putting it between scaling and sharpening, but both output-resolution placements lost to pre-scale SMAA.
+- **SMAA is best before scaling in this test.** The pre-scale variant without active sharpening had the lowest pixel and motion error. Both output-resolution placements lost to pre-scale SMAA.
+
+**Correction:** the historical `smaa-guided` rows did dispatch the guided pass, but the harness left its RCAS strength at zero. The old output was within one 8-bit code value of running without any post-pass. Point 5 still includes that redundant dispatch in its timings. See the corrected Ayaneo experiment below for active guided RCAS.
 
 ## Held-out screenshot reconstruction
 
@@ -48,7 +50,8 @@ Phase is a bounded cubic reconstruction with a learned subpixel-phase luma resid
 
 On a separate three-clip benchmark using Phase and matched edge contrast, bounded directional luma reduced frame-delta error vs. RCAS on all three clips; it looked softer on some scenes. NVIDIA NVSharpen also reduced frame-delta error, but only narrowly beat directional luma on one clip. Median 1200p pipeline times across three runs were **0.296 / 0.313 / 0.356 ms** for RCAS / directional / NVSharpen on the 8060S. These times are not directly comparable to the paired chart above.
 
-For the Ayaneo, test **Vanilla (Cross12 + adjustable light RCAS)** with existing in-game AA, and **input-resolution SMAA → Cross12 → RCAS** for AA-off titles, with AA-guided RCAS as a quality option. Native gameplay still needs a visual comparison in motion and timing on the 680M before choosing defaults. No SMAA preset was deployed to Gamescope in these experiments.
+For the Ayaneo, test **Vanilla (Cross12 + adjustable light RCAS)** with existing in-game AA, and
+**input-resolution SMAA → Cross12 with sharpening off by default** for AA-off titles. No SMAA preset was deployed to Gamescope in these experiments.
 
 ## iMMERSE-inspired SMAA scheduling
 
@@ -58,7 +61,7 @@ check and a subgroup-ballot workgroup compactor both produced pixel-identical RG
 reference schedule on 11 test frames, including flat images, isolated edges, partial tiles, dense
 diagonals, and gameplay.
 
-| 800p → 1200p guided pipeline, 8060S | Reference GPU ms ↓ | Skip non-edge pixels | Compact edge work |
+| 800p → 1200p historical pipeline, 8060S | Reference GPU ms ↓ | Skip non-edge pixels | Compact edge work |
 |---|---:|---:|---:|
 | OpenArena AA-off | 0.469 | 0.439 | 0.470 |
 | Controlled scene | 0.431 | 0.465 | 0.421 |
@@ -69,6 +72,29 @@ These are medians of three GPU runs per scene from a separate scheduling test. C
 controlled scene. Neither replaces the reference schedule yet. Next, measure packed edge buffers and
 the same schedules on the 680M. See the [raw data](../../results/spatial/smaa-sparse.csv) and
 [benchmark runner](../../spatial/smaa_sparse_ab.py).
+
+## Corrected guided sharpening on the Ayaneo 2
+
+The fixed benchmark passes the configured RCAS strength to the guided stage. We compared the original
+three-read mask with a one-read alternative: write the maximum of the four blend weights into the AA
+image's otherwise unused alpha while blending RGB, then sample that alpha for sharpening. This adds
+no pass. Taking the maximum before interpolation can increase attenuation near crossing edges.
+
+| 680M, battery, 800p → 1200p | Controlled GPU ms ↓ | OpenArena GPU ms ↓ | RGB RMSE ↓ | Motion error ↓ |
+|---|---:|---:|---:|---:|
+| SMAA → Cross12, sharpening off | 1.011 | 0.973 | 3.177 | 4.506 |
+| SMAA → Cross12 → RCAS | 1.182 | 1.230 | 3.941 | 5.650 |
+| SMAA → Cross12 → guided RCAS, three reads | 1.292 | 1.274 | 3.889 | 5.575 |
+| SMAA → Cross12 → guided RCAS, one read | 1.301 | 1.263 | 3.887 | 5.573 |
+
+All four used the same packed edge buffer and compacted weights stage. We measured 12 synthetic motion
+frames and three native AA-off OpenArena frames with three alternating runs per input and variant.
+The one-read variant changed RGB by at most three code values and gave no consistent timing win.
+Active guidance marginally improved on plain RCAS, but **turning sharpening off was both faster and
+better at reconstructing this AA-off scene**, including the moving wires and fence. This does not
+preclude adjustable sharpening for games whose existing AA looks soft.
+[Summary and regional errors](../../results/spatial/ayaneo-guidance.csv) ·
+[Per-run timings](../../results/spatial/ayaneo-guidance-timings.tsv).
 
 ## Data and credit
 
@@ -91,3 +117,8 @@ Use the linked upstream revisions, a Gamescope shader directory containing `ffx_
 FFmpeg, NumPy, Pillow, `glslangValidator`, and `spirv-val`. The bundled `.npy` is the fitted 1.5× Phase
 table used in the run; the harness folds the corner taps for Cross12. The OpenArena clip must already be
 1280×800; the runner does not resize it. The reported runs use native Windows Vulkan from WSL (`--windows`).
+
+This command uses the corrected guided strength; the historical chart uses the committed CSV, not a
+rerun. For the one-read experiment, build the blend shader with `SMAA_BLEND` + `SMAA_BLEND_GUIDANCE`
+and the post shader with `SMAA_POSTMASK` + `SMAA_POSTMASK_GUIDANCE`, using the runner's prepared SMAA
+include. Run that pair with `SPATIAL_SMAA_GUIDANCE_ALPHA=1` and `SPATIAL_RCAS_STOPS=0.777`.

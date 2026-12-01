@@ -15,7 +15,7 @@ LABEL = {
     'vanilla': 'Cross12 + RCAS',
     'directional': 'Cross12 + directional luma',
     'smaa-before': 'SMAA → Cross12 → RCAS',
-    'smaa-guided': 'SMAA → Cross12 → guided RCAS',
+    'smaa-guided': 'SMAA → Cross12 (RCAS inactive)',
     'smaa-after-scale': 'Cross12 → SMAA → RCAS',
     'smaa-last': 'Cross12 → RCAS → SMAA',
     'mako-fp32': 'MAKO FP32',

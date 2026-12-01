@@ -32,9 +32,17 @@
 //   SearchTex   64x16, R  = search (R8 header)
 // Both must be sampled with a linear, clamp-to-edge sampler at mip 0.
 
+#ifdef SMAA_POSTMASK_QUAD
+layout(local_size_x=64) in;
+#else
 layout(local_size_x=16, local_size_y=16) in;
+#endif
 layout(binding=0) uniform sampler2D src;
+#ifdef SMAA_EDGE_RG8
+layout(binding=1, rg8) writeonly uniform image2D dst;
+#else
 layout(binding=1, rgba8) writeonly uniform image2D dst;
+#endif
 #if defined(SMAA_WEIGHTS)
 layout(binding=4) uniform sampler2D areaTex;
 layout(binding=5) uniform sampler2D searchTex;
@@ -53,6 +61,9 @@ layout(binding=3) uniform sampler2D weights;
 // resolution this pass writes.
 vec4 smaaMetrics;
 #define SMAA_RT_METRICS smaaMetrics
+#ifdef SMAA_BLEND_GUIDANCE
+float smaaActivity;
+#endif
 #include "SMAA.hlsl"
 #endif
 
@@ -118,9 +129,13 @@ void main() {
     }
 }
 #else
+#ifdef SMAA_POSTMASK_QUAD
+void pixel(ivec2 p, ivec2 size) {
+#else
 void main() {
     ivec2 size = imageSize(dst);
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+#endif
     if (any(greaterThanEqual(p, size))) return;
     vec2 inv = 1.0 / vec2(size);
     vec2 uv = (vec2(p) + 0.5) * inv;
@@ -148,7 +163,11 @@ void main() {
     smaaMetrics = vec4(inv, vec2(size));
     vec4 offset;
     SMAANeighborhoodBlendingVS(uv, offset);
-    imageStore(dst, p, SMAANeighborhoodBlendingPS(uv, offset, src, weights));
+    vec4 color = SMAANeighborhoodBlendingPS(uv, offset, src, weights);
+#ifdef SMAA_BLEND_GUIDANCE
+    color.a = smaaActivity;
+#endif
+    imageStore(dst, p, color);
 #elif defined(SMAA_POSTMASK)
     // Stock RCAS exactly as the plain post pass, attenuated by SMAA activity:
     // no blending weight leaves the pixel at full RCAS, strong blending pulls
@@ -156,6 +175,11 @@ void main() {
     vec3 sharp;
     FsrRcasF(sharp.r, sharp.g, sharp.b, uvec2(p), pc.con[0]);
 
+#ifdef SMAA_POSTMASK_GUIDANCE
+    // Alpha carries the input-grid maximum. Filtering maxima, rather than
+    // maximizing filtered weights, makes this conservative at crossing edges.
+    float activity = textureLod(weights, uv, 0.0).a;
+#else
     // The weights pass runs at AA resolution. Fetch the four blending weights
     // the neighborhood pass would use for this pixel: own left/bottom plus the
     // right and lower neighbours. Clamp to the edge texel exactly like
@@ -167,6 +191,7 @@ void main() {
     vec4 right = textureLod(weights, clamp(uv + vec2(aaTexel.x, 0.0), lo, hi), 0.0);
     vec4 down = textureLod(weights, clamp(uv + vec2(0.0, aaTexel.y), lo, hi), 0.0);
     float activity = max(max(own.x, own.z), max(right.a, down.g));
+#endif
     float gain = 1.0 - clamp(activity, 0.0, 1.0);
 
     vec3 base = texelFetch(src, p, 0).rgb;
@@ -175,4 +200,14 @@ void main() {
 #error define exactly one of SMAA_EDGE, SMAA_WEIGHTS, SMAA_BLEND, SMAA_POSTMASK
 #endif
 }
+#ifdef SMAA_POSTMASK_QUAD
+void main() {
+    ivec2 size = imageSize(dst);
+    ivec2 p = ivec2(ARmp8x8(gl_LocalInvocationID.x) + gl_WorkGroupID.xy * 16);
+    pixel(p, size);
+    pixel(p + ivec2(8, 0), size);
+    pixel(p + ivec2(8, 8), size);
+    pixel(p + ivec2(0, 8), size);
+}
+#endif
 #endif

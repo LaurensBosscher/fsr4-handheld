@@ -189,6 +189,14 @@ int main(int argc, char** argv) try {
     if (hasAA && (!hasArea || !hasSearch))
         throw std::runtime_error("edge/weights/blend need area and search textures");
     constexpr vk::Extent3D areaSize(160, 560, 1), searchSize(64, 16, 1);
+    const char* rg8 = std::getenv("SPATIAL_SMAA_RG8");
+    const bool packedEdges = hasEdge && rg8 && std::string_view(rg8) == "1";
+    if (packedEdges && stages.back().role == Role::edge)
+        throw std::runtime_error("RG8 edge images cannot be read back as RGBA8");
+    const char* guidance = std::getenv("SPATIAL_SMAA_GUIDANCE_ALPHA");
+    const bool guidanceAlpha = guidance && std::string_view(guidance) == "1";
+    if (guidanceAlpha && (!hasBlend || !aaPreScale || !hasPostmask))
+        throw std::runtime_error("alpha guidance requires pre-scale SMAA and postmask");
 
     const vk::ApplicationInfo app("aa-bench", 0, nullptr, 0, VK_API_VERSION_1_2);
     auto instance = vk::createInstanceUnique(vk::InstanceCreateInfo({}, &app));
@@ -213,6 +221,11 @@ int main(int argc, char** argv) try {
     const vk::DeviceQueueCreateInfo queueInfo({}, queueIndex, 1, &priority);
     vk::PhysicalDeviceFeatures features{};
     features.shaderInt16 = supportedFeatures.shaderInt16;
+    if (packedEdges) {
+        if (!supportedFeatures.shaderStorageImageExtendedFormats)
+            throw std::runtime_error("RG8 storage images are not supported");
+        features.shaderStorageImageExtendedFormats = true;
+    }
     vk::PhysicalDeviceShaderFloat16Int8Features float16;
     vk::PhysicalDeviceFeatures2 supported;
     supported.pNext = &float16;
@@ -227,9 +240,9 @@ int main(int argc, char** argv) try {
                 return dev->allocateMemoryUnique(vk::MemoryAllocateInfo(req.size, i));
         throw std::runtime_error("no matching memory type");
     };
-    constexpr auto format = vk::Format::eR8G8B8A8Unorm;
     const vk::ImageSubresourceRange color(vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
-    auto makeImage = [&](vk::Extent3D extent, vk::ImageUsageFlags usage) {
+    auto makeImage = [&](vk::Extent3D extent, vk::ImageUsageFlags usage,
+                         vk::Format format = vk::Format::eR8G8B8A8Unorm) {
         Image a;
         a.extent = extent;
         a.image = dev->createImageUnique(vk::ImageCreateInfo({}, vk::ImageType::e2D, format, extent, 1, 1,
@@ -249,7 +262,8 @@ int main(int argc, char** argv) try {
         aaImages[1] = makeImage(aaSize, workUsage);
     }
     std::optional<Image> edges, weightsImage, temp, areaImage, searchImage;
-    if (hasEdge) edges = makeImage(aaSize, workUsage);
+    if (hasEdge)
+        edges = makeImage(aaSize, workUsage, packedEdges ? vk::Format::eR8G8Unorm : vk::Format::eR8G8B8A8Unorm);
     if (hasWeights) weightsImage = makeImage(aaSize, workUsage);
     if (hasPost) temp = makeImage(dstSize, workUsage);
     if (hasAA && hasArea) areaImage = makeImage(areaSize, U::eSampled | U::eTransferDst);
@@ -331,6 +345,7 @@ int main(int argc, char** argv) try {
     const Image* edgeInput = nullptr;
     const Image* edgeMap = nullptr;
     const Image* weightMap = nullptr;
+    const Image* blendOutput = nullptr;
     auto phaseFor = [&](vk::Extent3D in) {
         if (dstSize.width == 2*in.width && dstSize.height == 2*in.height) return 2u;
         if (2*dstSize.width == 3*in.width && 2*dstSize.height == 3*in.height) return 3u;
@@ -367,6 +382,7 @@ int main(int argc, char** argv) try {
             if (!edgeInput || !weightMap)
                 throw std::runtime_error("blend requires earlier edge and weights stages");
             p.read0 = edgeInput; p.read3 = weightMap; p.write = aaDestination(edgeInput);
+            blendOutput = p.write;
             break;
         case Role::scale: {
             const Image* dest = current == &outImages[0] ? &outImages[1] : &outImages[0];
@@ -388,7 +404,12 @@ int main(int argc, char** argv) try {
             if (currentSize != dstSize)
                 throw std::runtime_error("postmask must run at output resolution");
             if (!weightMap) throw std::runtime_error("postmask requires an earlier weights stage");
-            p.read0 = current; p.read3 = weightMap; p.write = outputDestination(current);
+            if (guidanceAlpha && !blendOutput)
+                throw std::runtime_error("alpha guidance requires an earlier blend stage");
+            p.read0 = current;
+            p.read3 = guidanceAlpha ? blendOutput : weightMap;
+            p.write = outputDestination(current);
+            p.constants = postConstants;
             break;
         }
         planned.push_back(p);

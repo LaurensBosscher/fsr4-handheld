@@ -117,9 +117,13 @@ class Bench:
         # `discard`, which the compute stage cannot contain. Returning zero
         # edges is equivalent because the edge pass overwrites its whole target.
         upstream = (self.args.smaa / 'SMAA.hlsl').read_bytes()
-        if upstream.count(b'discard;') != 3:
+        blend_weights = b'a.wz = SMAASample(blendTex, texcoord).xz; // Bottom / Left'
+        if upstream.count(b'discard;') != 3 or upstream.count(blend_weights) != 1:
             raise ValueError('unexpected SMAA.hlsl revision')
-        (self.tmp / 'SMAA.hlsl').write_bytes(upstream.replace(b'discard;', b'return float2(0.0);'))
+        hook = b'\n#ifdef SMAA_BLEND_GUIDANCE\n    smaaActivity = max(max(a.x,a.y),max(a.z,a.w));\n#endif'
+        upstream = upstream.replace(b'discard;', b'return float2(0.0);').replace(
+            blend_weights, blend_weights + hook)
+        (self.tmp / 'SMAA.hlsl').write_bytes(upstream)
         definitions = {
             'scale': ('scale.comp', ('LEARNED', 'PHASE_ONLY', 'EXACT_PHASE', 'CROSS12')),
             'post': ('scale.comp', ('RCAS',)),
