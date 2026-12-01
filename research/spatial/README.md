@@ -163,7 +163,7 @@ The phase-paired kernel is a benchmark candidate; no Gamescope preset was change
 - [Paired per-frame data](../../results/spatial/paired.csv) · [MAKO calibration](../../results/spatial/calibration.csv) · [40-screenshot summary](../../results/spatial/screenshot-summary.csv). Regenerate the plot and table with `python tools/spatial_pareto.py` (Matplotlib).
 - Sharpening: [motion scores](../../results/spatial/sharpen-motion.csv) · [1200p GPU timings](../../results/spatial/sharpen-timing-1200p.csv).
 - [Upstream SMAA](https://github.com/iryoku/smaa/tree/71c806a838bdd7d517df19192a20f0c61b3ca29d) supplies the published SMAA 1x algorithm and lookup tables. OpenArena uses the bundled `demo088-test1` replay, OpenGL 1 with multisampling and FXAA disabled.
-- Pascal Gilcher’s [iMMERSE](https://github.com/martymcmodding/iMMERSE) SMAA and local-contrast sharpening shaders inspired the experiments. Pascal granted permission to benchmark and experiment with the shaders and to use ideas and snippets in experiments, not to incorporate the full shader source. [HQAA](https://github.com/lordbean-git/HQAA) inspired using AA blend weights to attenuate sharpening. The iMMERSE and HQAA shaders themselves were not timed in the paired run.
+- Pascal Gilcher’s [iMMERSE](https://github.com/martymcmodding/iMMERSE) SMAA and local-contrast sharpening shaders inspired the experiments. License permits benchmarkings and experiments with the shaders and to use ideas and snippets in experiments, not to incorporate the full shader source. [HQAA](https://github.com/lordbean-git/HQAA) inspired using AA blend weights to attenuate sharpening. The iMMERSE and HQAA shaders themselves were not timed in the paired run.
 
 ### Rerun the paired benchmark
 
