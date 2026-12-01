@@ -1,0 +1,416 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#if defined(EASU) && !defined(EASU_FP32)
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int16 : require
+#endif
+#ifdef RESIDUAL_FP16
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#endif
+
+#if defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+// Gamescope scaler pre-pass ABI. Composition (and FSR's RCAS) follows this pass.
+#ifdef GAMESCOPE_FSR
+layout(local_size_x=64) in;
+layout(constant_id=4) const uint colorspaceMask=0;
+layout(binding=0, std140) uniform EasuConstants {
+    uvec4 con[4];
+    mat3x4 ctm;
+} gs;
+#else
+layout(local_size_x=256) in;
+#endif
+layout(binding=1) writeonly uniform image2D dst;
+layout(binding=3) uniform sampler2D gamescopeTextures[16];
+#include "phase-weights.glsl"
+#else
+#ifdef ONE_PIXEL
+layout(local_size_x=16, local_size_y=16) in;
+#else
+layout(local_size_x=64) in;
+#endif
+layout(binding=0) uniform sampler2D src;
+layout(binding=1, rgba8) writeonly uniform image2D dst;
+layout(push_constant) uniform Params {
+    uvec4 con[4];  // EASU constants, RCAS sharpness bits, or learned phase period
+} pc;
+
+#ifdef LEARNED
+layout(binding=2, std430) readonly buffer FilterTable { vec4 weights[]; };
+#endif
+#endif
+
+#define A_GPU 1
+#define A_GLSL 1
+#if defined(EASU) && !defined(EASU_FP32)
+#define A_HALF 1
+#endif
+#include "ffx_a.h"
+#if defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+#define src gamescopeTextures[0]
+#endif
+#ifdef EASU
+#ifdef EASU_FP32
+#define FSR_EASU_F 1
+vec4 FsrEasuRF(vec2 p) { return textureGather(src,p,0); }
+vec4 FsrEasuGF(vec2 p) { return textureGather(src,p,1); }
+vec4 FsrEasuBF(vec2 p) { return textureGather(src,p,2); }
+#else
+#define FSR_EASU_H 1
+f16vec4 FsrEasuRH(vec2 p) { return f16vec4(textureGather(src,p,0)); }
+f16vec4 FsrEasuGH(vec2 p) { return f16vec4(textureGather(src,p,1)); }
+f16vec4 FsrEasuBH(vec2 p) { return f16vec4(textureGather(src,p,2)); }
+#endif
+#elif defined(RCAS)
+#define FSR_RCAS_F 1
+vec4 FsrRcasLoadF(ivec2 p) { return texelFetch(src,clamp(p,ivec2(0),textureSize(src,0)-1),0); }
+void FsrRcasInputF(inout float r,inout float g,inout float b) {}
+#endif
+#ifdef RCAS_LUMA
+#include "rcas_luma.glsl"
+#endif
+#if defined(EASU) || defined(RCAS)
+#include "ffx_fsr1.h"
+#endif
+#ifdef CAS_CONTROL
+vec3 CasLoad(ivec2 p) { return texelFetch(src,clamp(p,ivec2(0),textureSize(src,0)-1),0).rgb; }
+void CasInput(inout float r,inout float g,inout float b) { r*=r; g*=g; b*=b; }
+#include "ffx_cas.h"
+#endif
+#ifdef SGSR_CONTROL
+#include "sgsr1.h"
+#endif
+
+#if defined(LANCZOS)
+float lanczosWeight(float x) {
+    const float pi=3.141592653589793;
+    float p=pi*x;
+    return abs(x)<0.0001 ? 1.0 : sin(p)*sin(p/3.0)*(3.0/(p*p));
+}
+
+// Six taps per axis; merge the two positive middle taps as in cubic.
+void lanczosAxis(float base, float f, float size, out float pos[5], out float weight[5]) {
+    float a=lanczosWeight(f), b=lanczosWeight(1.0-f);
+    pos=float[5](-1.5,-0.5,0.5+b/(a+b),2.5,3.5);
+    weight=float[5](lanczosWeight(f+2.0),lanczosWeight(f+1.0),a+b,
+                    lanczosWeight(2.0-f),lanczosWeight(3.0-f));
+    float total=0;
+    for (int i=0;i<5;++i) {
+        pos[i]=(base+pos[i])/size;
+        total+=weight[i];
+    }
+    for (int i=0;i<5;++i) weight[i]/=total;
+}
+
+vec3 lanczos(ivec2 pos, ivec2 outputSize) {
+    vec2 size=vec2(textureSize(src,0));
+    vec2 p=(vec2(pos)+0.5)*size/vec2(outputSize)-0.5;
+    vec2 base=floor(p), f=p-base;
+    float x[5], y[5], wx[5], wy[5];
+    lanczosAxis(base.x,f.x,size.x,x,wx);
+    lanczosAxis(base.y,f.y,size.y,y,wy);
+    vec3 rgb=vec3(0);
+    for (int j=0;j<5;++j) {
+        vec3 row=vec3(0);
+        for (int i=0;i<5;++i) row+=textureLod(src,vec2(x[i],y[j]),0).rgb*wx[i];
+        rgb+=row*wy[j];
+    }
+    return rgb;
+}
+#elif (!defined(EASU) && !defined(RCAS)) || defined(GAMESCOPE_FSR)
+// Catmull–Rom. The two positive middle weights can be evaluated in one
+// bilinear sample, reducing the separable 4x4 footprint to nine samples.
+vec4 cubicWeights(float t) {
+    return vec4(t*(-0.5+t*(1-0.5*t)), 1+t*t*(-2.5+1.5*t),
+                t*(0.5+t*(2-1.5*t)), t*t*(-0.5+0.5*t));
+}
+#ifdef LEARNED
+float residual(vec4 y0, vec4 y1, vec4 y2, vec4 y3, int group) {
+    vec4 anchor=vec4(y1.y);
+    int k=4*group;
+#ifdef RESIDUAL_FP16
+    f16vec4 acc=f16vec4(y0-anchor)*f16vec4(weights[k]);
+    acc=fma(f16vec4(y1-anchor),f16vec4(weights[k+1]),acc);
+    acc=fma(f16vec4(y2-anchor),f16vec4(weights[k+2]),acc);
+    acc=fma(f16vec4(y3-anchor),f16vec4(weights[k+3]),acc);
+    return dot(vec4(acc),vec4(1));
+#else
+    return dot(y0-anchor,weights[k])+dot(y1-anchor,weights[k+1])
+          +dot(y2-anchor,weights[k+2])+dot(y3-anchor,weights[k+3]);
+#endif
+}
+
+#ifdef REUSE_TILE
+shared vec4 sourceTile[19*19];
+ivec2 tileOrigin;
+#endif
+vec3 detailFetch(ivec2 p, ivec2 hi) {
+#ifdef REUSE_TILE
+    ivec2 q=p-tileOrigin;
+    return sourceTile[q.y*19+q.x].rgb;
+#else
+    return texelFetch(src,clamp(p,ivec2(0),hi),0).rgb;
+#endif
+}
+
+void detailRow(ivec2 base, int y, ivec2 hi, vec4 wx, out vec3 color, out vec4 luma,
+               out vec3 middleLeft, out vec3 middleRight) {
+    vec3 b=detailFetch(base+ivec2(0,y),hi);
+    vec3 c=detailFetch(base+ivec2(1,y),hi);
+#ifdef CROSS12
+    bool outer=y==-1 || y==2;
+    vec3 a=outer ? b : detailFetch(base+ivec2(-1,y),hi);
+    vec3 d=outer ? c : detailFetch(base+ivec2(2,y),hi);
+#else
+    vec3 a=detailFetch(base+ivec2(-1,y),hi);
+    vec3 d=detailFetch(base+ivec2(2,y),hi);
+#endif
+    const vec3 y709=vec3(0.2126,0.7152,0.0722);
+    luma=vec4(dot(a,y709),dot(b,y709),dot(c,y709),dot(d,y709));
+    middleLeft=b;
+    middleRight=c;
+    color=a*wx.x+b*wx.y+c*wx.z+d*wx.w;
+}
+
+#if defined(FIXED_PHASE) || defined(EXACT_PHASE) || defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+vec4 exactCubicWeights(int phase, int period) {
+    const vec4 outer2=vec4(-9,111,29,-3)/128.0;
+    const vec4 outer3=vec4(-25,405,57,-5)/432.0;
+    const vec4 middle3=vec4(-1,9,9,-1)/16.0;
+    if (period==2) return phase==0 ? outer2.wzyx : outer2;
+    if (period==5) {
+        const vec4 outer5=vec4(-81,1953,137,-9)/2000.0;
+        const vec4 inner5=vec4(-147,1631,579,-63)/2000.0;
+        return phase==0 ? outer5.wzyx : phase==1 ? inner5.wzyx : phase==2 ? middle3 : phase==3 ? inner5 : outer5;
+    }
+    return phase==1 ? middle3 : phase==0 ? outer3.wzyx : outer3;
+}
+#endif
+
+vec3 learned(ivec2 pos, ivec2 outputSize, int requestedPeriod) {
+    ivec2 size=textureSize(src,0);
+#ifdef FIXED_PHASE
+    const int period=FIXED_PHASE;
+#elif defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+    int period=requestedPeriod;
+#else
+    int period=int(pc.con[0].x);
+#endif
+#if defined(FIXED_PHASE) || defined(EXACT_PHASE) || defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+    // All shipped ratios use period/(period-1), so the base is the same
+    // expression. Constant divisors avoid a varying integer divide.
+    ivec2 cell=period==2 ? pos>>1 : period==3 ? pos/3 : pos/5;
+    ivec2 phase=pos-cell*period;
+    ivec2 base=pos-cell-1;
+    vec4 wx=exactCubicWeights(phase.x,period), wy=exactCubicWeights(phase.y,period);
+#else
+    ivec2 phase=pos%period;
+    vec2 p=(vec2(pos)+0.5)*vec2(size)/vec2(outputSize)-0.5;
+    ivec2 base=ivec2(floor(p));
+    vec2 f=p-vec2(base);
+    vec4 wx=cubicWeights(f.x), wy=cubicWeights(f.y);
+#endif
+    vec4 y0,y1,y2,y3;
+    vec3 r0,r1,r2,r3,a,b,c,d,unusedA,unusedB;
+    detailRow(base,-1,size-1,wx,r0,y0,unusedA,unusedB);
+    detailRow(base, 0,size-1,wx,r1,y1,a,b);
+    detailRow(base, 1,size-1,wx,r2,y2,c,d);
+    detailRow(base, 2,size-1,wx,r3,y3,unusedA,unusedB);
+    vec3 lo=min(min(a,b),min(c,d)), hi=max(max(a,b),max(c,d));
+    vec3 margin=(hi-lo)*0.125;
+    vec3 rgb=clamp(r0*wy.x+r1*wy.y+r2*wy.z+r3*wy.w,lo-margin,hi+margin);
+    int index=phase.y*period+phase.x;
+#ifdef PHASE_ONLY
+#if defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+    index+=period==2 ? 0 : period==3 ? 4 : 13;
+#endif
+    float detail=residual(y0,y1,y2,y3,index);
+#else
+    float gx=(y1.z-y1.y)+(y2.z-y2.y), gy=(y2.y-y1.y)+(y2.z-y1.z);
+    float ax=abs(gx), ay=abs(gy);
+    int direction=ax>2*ay ? 0 : ay>2*ax ? 1 : gx*gy>=0 ? 2 : 3;
+    float contrast=max(max(y1.y,y1.z),max(y2.y,y2.z))-min(min(y1.y,y1.z),min(y2.y,y2.z));
+    int bucket=contrast<0.015 ? 0 : 1+direction+(contrast>=0.09 ? 4 : 0);
+    float detail=residual(y0,y1,y2,y3,index*9+bucket);
+#ifdef SOFT_ROUTE
+    float directionDist=min(abs(ax-2*ay),abs(ay-2*ax))/max(ax+ay,1e-6);
+    float confidence=smoothstep(0,0.25,directionDist)*
+        smoothstep(0,0.015,abs(contrast-0.015))*smoothstep(0,0.025,abs(contrast-0.09));
+    float prior=residual(y0,y1,y2,y3,period*period*9+index);
+    detail=mix(prior,detail,confidence);
+#endif
+#endif
+#ifdef SELECTIVE_DETAIL
+    vec2 gx=vec2(y1.z-y1.y,y2.z-y2.y), gy=y2.yz-y1.yz;
+    float energy=dot(abs(gx)+abs(gy),vec2(1));
+    float aligned=abs(gx.x+gx.y)+abs(gy.x+gy.y);
+    detail*=1.0+0.55*smoothstep(0.03,0.15,aligned)
+                    *smoothstep(0.65,1.0,aligned/max(energy,1e-6));
+#endif
+#ifdef CHROMA_DETAIL
+    const vec3 luma=vec3(0.2126,0.7152,0.0722);
+    vec3 delta=rgb-(a+b+c+d)*0.25;
+    float dy=dot(delta,luma);
+    float span=max(max(hi.r-lo.r,hi.g-lo.g),hi.b-lo.b);
+    float lumaSpan=max(max(y1.y,y1.z),max(y2.y,y2.z))-min(min(y1.y,y1.z),min(y2.y,y2.z));
+    float gain=0.30*smoothstep(0.04,0.20,span)*(1.0-smoothstep(0.015,0.10,lumaSpan));
+    rgb=clamp(rgb+clamp((delta-dy)*gain,-0.025,0.025),lo-margin,hi+margin);
+#endif
+#ifdef FUSED_DETAIL
+    const vec3 y709=vec3(0.2126,0.7152,0.0722);
+    float nearLo=min(min(y1.y,y1.z),min(y2.y,y2.z));
+    float nearHi=max(max(y1.y,y1.z),max(y2.y,y2.z));
+    float allow=min((nearHi-nearLo)*0.125,0.025);
+    float y=dot(rgb,y709);
+    // Always allow zero adjustment. Limit the correction itself, not RGB channels.
+    float down=max(nearLo-allow-y,-min(min(rgb.r,rgb.g),rgb.b));
+    float up=min(nearHi+allow-y,1.0-max(max(rgb.r,rgb.g),rgb.b));
+    detail=clamp(detail,max(-0.05,min(0.0,down)),min(0.05,max(0.0,up)));
+    return rgb+detail;
+#else
+    return rgb+clamp(detail,-0.05,0.05);
+#endif
+}
+#else
+vec3 cubic(ivec2 pos, ivec2 outputSize) {
+    vec2 size=vec2(textureSize(src,0));
+    vec2 p=(vec2(pos)+0.5)*size/vec2(outputSize)-0.5;
+    vec2 base=floor(p), f=p-base;
+    vec4 wx=cubicWeights(f.x), wy=cubicWeights(f.y);
+    vec2 middle=vec2(wx.y+wx.z,wy.y+wy.z);
+    vec2 merged=vec2(wx.z,wy.z)/middle;
+    vec3 x=(base.x+vec3(-0.5,0.5+merged.x,2.5))/size.x;
+    vec3 y=(base.y+vec3(-0.5,0.5+merged.y,2.5))/size.y;
+    vec3 cx=vec3(wx.x,middle.x,wx.w), cy=vec3(wy.x,middle.y,wy.w);
+    vec3 rgb=vec3(0);
+    for (int j=0;j<3;++j) {
+        vec3 row=textureLod(src,vec2(x.x,y[j]),0).rgb*cx.x;
+        row+=textureLod(src,vec2(x.y,y[j]),0).rgb*cx.y;
+        row+=textureLod(src,vec2(x.z,y[j]),0).rgb*cx.z;
+        rgb+=row*cy[j];
+    }
+#ifdef BOUNDED
+    ivec2 b=ivec2(base), last=ivec2(size)-1;
+    vec3 a=texelFetch(src,clamp(b,ivec2(0),last),0).rgb;
+    vec3 c=texelFetch(src,clamp(b+ivec2(1,0),ivec2(0),last),0).rgb;
+    vec3 d=texelFetch(src,clamp(b+ivec2(0,1),ivec2(0),last),0).rgb;
+    vec3 e=texelFetch(src,clamp(b+ivec2(1),ivec2(0),last),0).rgb;
+    vec3 lo=min(min(a,c),min(d,e)), hi=max(max(a,c),max(d,e));
+    vec3 margin=(hi-lo)*0.125;
+    rgb=clamp(rgb,lo-margin,hi+margin);
+#endif
+    return rgb;
+}
+#endif
+#endif
+
+#if defined(GAMESCOPE_NIS) || defined(GAMESCOPE_FSR)
+int phasePeriod(ivec2 size, ivec2 inputSize) {
+    if (all(equal(size,2*inputSize))) return 2;
+    if (all(equal(2*size,3*inputSize))) return 3;
+    if (all(equal(4*size,5*inputSize))) return 5;
+    return 0;
+}
+#endif
+
+#ifdef GAMESCOPE_NIS
+void main() {
+    ivec2 size=imageSize(dst), inputSize=textureSize(src,0);
+    int period=phasePeriod(size,inputSize);
+    // A NIS dispatch covers 32x24 pixels per workgroup.
+    for (uint i=gl_LocalInvocationIndex;i<768;i+=256) {
+        ivec2 p=ivec2(gl_WorkGroupID.xy)*ivec2(32,24)+ivec2(int(i%32),int(i/32));
+        if (any(greaterThanEqual(p,size))) continue;
+        vec3 rgb=period!=0 ? learned(p,size,period) : textureLod(src,(vec2(p)+0.5)/vec2(size),0).rgb;
+        imageStore(dst,p,vec4(rgb,1));
+    }
+}
+#elif defined(GAMESCOPE_FSR)
+void pixel(uvec2 p, ivec2 size, int period) {
+    if (any(greaterThanEqual(ivec2(p),size))) return;
+    vec3 rgb;
+    if (period!=0) {
+        rgb=learned(ivec2(p),size,period);
+    } else {
+#ifdef EASU_FP32
+        FsrEasuF(rgb,p,gs.con[0],gs.con[1],gs.con[2],gs.con[3]);
+#else
+        f16vec3 halfColor;
+        FsrEasuH(halfColor,p,gs.con[0],gs.con[1],gs.con[2],gs.con[3]);
+        rgb=vec3(halfColor);
+#endif
+        // Stock EASU hands scRGB to RCAS as PQ so its [0,1] limit remains valid.
+        if ((colorspaceMask&7u)==2u) {
+            vec3 y=pow(clamp((vec4(rgb,1)*gs.ctm)*0.008,0,1),vec3(0.1593017578125));
+            rgb=pow((0.8359375+18.8515625*y)/(1+18.6875*y),vec3(78.84375));
+        }
+    }
+    imageStore(dst,ivec2(p),vec4(rgb,1));
+}
+void main() {
+    ivec2 size=imageSize(dst), inputSize=textureSize(src,0);
+    // Other ratios and HDR keep stock EASU before native RCAS.
+    int period=(colorspaceMask&7u)<2u ? phasePeriod(size,inputSize) : 0;
+    uvec2 p=ARmp8x8(gl_LocalInvocationID.x)+gl_WorkGroupID.xy*16;
+    pixel(p,size,period);
+    pixel(p+uvec2(8,0),size,period);
+    pixel(p+uvec2(8,8),size,period);
+    pixel(p+uvec2(0,8),size,period);
+}
+#else
+void pixel(uvec2 p, ivec2 size) {
+    if (any(greaterThanEqual(ivec2(p),size))) return;
+#ifdef EASU
+    f16vec3 halfColor;
+    FsrEasuH(halfColor,p,pc.con[0],pc.con[1],pc.con[2],pc.con[3]);
+    vec3 rgb=vec3(halfColor);
+#elif defined(RCAS_LUMA)
+    vec3 rgb=spatialLumaSharpen(src,ivec2(p),textureSize(src,0)-1,uintBitsToFloat(pc.con[0].y));
+#elif defined(RCAS)
+    vec3 rgb;
+    FsrRcasF(rgb.r,rgb.g,rgb.b,p,pc.con[0]);
+#elif defined(CAS_CONTROL)
+    uvec4 con0, con1;
+    CasSetup(con0,con1,uintBitsToFloat(pc.con[0].x),1,1,1,1);
+    vec3 rgb;
+    CasFilter(rgb.r,rgb.g,rgb.b,p,con0,con1,true);
+    rgb=sqrt(rgb);
+#elif defined(SGSR_CONTROL)
+    vec3 rgb=sampleSgsr1(src,(vec2(p)+0.5)/vec2(size)).rgb;
+#elif defined(LANCZOS)
+    vec3 rgb=lanczos(ivec2(p),size);
+#elif defined(LEARNED)
+    vec3 rgb=learned(ivec2(p),size,0);
+#else
+    vec3 rgb=cubic(ivec2(p),size);
+#endif
+    imageStore(dst,ivec2(p),vec4(rgb,1));
+}
+
+void main() {
+#ifdef REUSE_TILE
+    ivec2 origin=ivec2(gl_WorkGroupID.xy)*16;
+    int period=int(pc.con[0].x);
+    tileOrigin=origin-origin/period-2;
+    ivec2 end=origin+15;
+    ivec2 footprint=end-end/period+2-tileOrigin;
+    ivec2 last=textureSize(src,0)-1;
+    for (uint i=gl_LocalInvocationIndex;i<uint(footprint.x*footprint.y);i+=64) {
+        ivec2 q=ivec2(int(i)%footprint.x,int(i)/footprint.x);
+        sourceTile[q.y*19+q.x]=texelFetch(src,clamp(tileOrigin+q,ivec2(0),last),0);
+    }
+    barrier();
+#endif
+#ifdef ONE_PIXEL
+    pixel(gl_GlobalInvocationID.xy,imageSize(dst));
+#else
+    // Same 16x16 tile and 64-invocation swizzle as Gamescope EASU.
+    uvec2 p=ARmp8x8(gl_LocalInvocationID.x)+gl_WorkGroupID.xy*16;
+    ivec2 size=imageSize(dst);
+    pixel(p,size);
+    pixel(p+uvec2(8,0),size);
+    pixel(p+uvec2(8,8),size);
+    pixel(p+uvec2(0,8),size);
+#endif
+}
+#endif

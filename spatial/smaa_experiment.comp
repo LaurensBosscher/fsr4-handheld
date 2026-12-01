@@ -1,0 +1,178 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+#ifdef SMAA_WEIGHTS_COMPACT
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+#endif
+
+// SMAA 2.8 experiment passes over the benchmark ABI.
+//
+//   SMAA_EDGE      edges        binding 0 color (AA res)   -> binding 1 rgb edge mask
+//   SMAA_WEIGHTS   blend weights binding 0 edges            -> binding 1 rgba weights,
+//                                binding 4 areaTex, binding 5 searchTex
+//   SMAA_BLEND     neighborhood blend  binding 0 color, binding 3 weights
+//                                -> binding 1 rgb blended
+//   SMAA_POSTMASK  masked RCAS   binding 0 color, binding 3 weights (AA res)
+//                                -> binding 1 rgb RCAS, attenuated where SMAA blended
+//
+// Every pass is dispatched as 16x16 tiles over the destination image. When
+// SMAA runs before the scale, edge/weights/blend destinations are input sized;
+// when it runs after the scale they are output sized. The image size therefore
+// defines SMAA_RT_METRICS for the resolution that pass works at.
+//
+// SMAA.hlsl is iryoku/smaa 2.8 (commit 71c806a838bdd7d517df19192a20f0c61b3ca29d,
+// MIT). aa_experiment.py rewrites its three `discard;` statements to
+// `return float2(0.0);` before compiling, because compute has no discard and
+// the edge pass overwrites its whole target anyway. Preset HIGH unless the
+// compile line supplies one of the upstream SMAA_PRESET_* defines.
+//
+// LUTs are the upstream headers' payload, expanded to RGBA8 by aa_experiment.py:
+//   AreaTex    160x560, RG = area (R8G8 header, rows top to bottom)
+//   SearchTex   64x16, R  = search (R8 header)
+// Both must be sampled with a linear, clamp-to-edge sampler at mip 0.
+
+layout(local_size_x=16, local_size_y=16) in;
+layout(binding=0) uniform sampler2D src;
+layout(binding=1, rgba8) writeonly uniform image2D dst;
+#if defined(SMAA_WEIGHTS)
+layout(binding=4) uniform sampler2D areaTex;
+layout(binding=5) uniform sampler2D searchTex;
+#endif
+#if defined(SMAA_BLEND) || defined(SMAA_POSTMASK)
+layout(binding=3) uniform sampler2D weights;
+#endif
+
+#if defined(SMAA_EDGE) || defined(SMAA_WEIGHTS) || defined(SMAA_BLEND)
+#define SMAA_GLSL_4 1
+#if !defined(SMAA_PRESET_LOW) && !defined(SMAA_PRESET_MEDIUM) && \
+    !defined(SMAA_PRESET_HIGH) && !defined(SMAA_PRESET_ULTRA)
+#define SMAA_PRESET_HIGH 1
+#endif
+// Upstream explicitly allows a uniform here. It is (1/w, 1/h, w, h) of the
+// resolution this pass writes.
+vec4 smaaMetrics;
+#define SMAA_RT_METRICS smaaMetrics
+#include "SMAA.hlsl"
+#endif
+
+#if defined(SMAA_POSTMASK)
+layout(push_constant) uniform Params {
+    uvec4 con[4];  // con[0] = RCAS constants, as scale.comp's post pass
+} pc;
+
+#define A_GPU 1
+#define A_GLSL 1
+#include "ffx_a.h"
+
+#define FSR_RCAS_F 1
+vec4 FsrRcasLoadF(ivec2 p) {
+    return texelFetch(src, clamp(p, ivec2(0), textureSize(src, 0) - 1), 0);
+}
+void FsrRcasInputF(inout float r, inout float g, inout float b) {}
+#include "ffx_fsr1.h"
+#endif
+
+#ifdef SMAA_WEIGHTS
+void storeWeights(ivec2 p) {
+    vec2 uv = (vec2(p) + 0.5) * smaaMetrics.xy;
+    vec2 pixcoord;
+    vec4 offset[3];
+    SMAABlendingWeightCalculationVS(uv, pixcoord, offset);
+    imageStore(dst, p, SMAABlendingWeightCalculationPS(
+        uv, pixcoord, offset, src, areaTex, searchTex, vec4(0.0)));
+}
+#endif
+
+#ifdef SMAA_WEIGHTS_COMPACT
+// Inspired by iMMERSE: group all edge work before evaluating the SMAA search.
+// Ballot batches one reservation per subgroup; isolated edges are retained.
+shared uint edgeCount;
+shared uint edgeLanes[256];
+
+void main() {
+    ivec2 size = imageSize(dst);
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    uint i = gl_LocalInvocationIndex;
+    if (i == 0) edgeCount = 0;
+    barrier();
+
+    bool valid = all(lessThan(p, size));
+    bool edge = false;
+    if (valid) edge = any(greaterThan(texelFetch(src, p, 0).rg, vec2(0)));
+    uvec4 ballot = subgroupBallot(edge);
+    uint count = subgroupBallotBitCount(ballot);
+    uint start = 0;
+    if (subgroupElect() && count != 0) start = atomicAdd(edgeCount, count);
+    start = subgroupBroadcastFirst(start);
+    uint offset = subgroupBallotExclusiveBitCount(ballot);
+    if (edge) edgeLanes[start + offset] = i;
+    else if (valid) imageStore(dst, p, vec4(0));
+    barrier();
+
+    if (i < edgeCount) {
+        uint lane = edgeLanes[i];
+        ivec2 dstPixel = ivec2(gl_WorkGroupID.xy) * 16 + ivec2(lane % 16, lane / 16);
+        smaaMetrics = vec4(1.0 / vec2(size), vec2(size));
+        storeWeights(dstPixel);
+    }
+}
+#else
+void main() {
+    ivec2 size = imageSize(dst);
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, size))) return;
+    vec2 inv = 1.0 / vec2(size);
+    vec2 uv = (vec2(p) + 0.5) * inv;
+
+#if defined(SMAA_EDGE)
+    smaaMetrics = vec4(inv, vec2(size));
+    vec4 offset[3];
+    SMAAEdgeDetectionVS(uv, offset);
+#ifdef SMAA_EDGE_COLOR
+    float2 edges = SMAAColorEdgeDetectionPS(uv, offset, src);
+#else
+    float2 edges = SMAALumaEdgeDetectionPS(uv, offset, src);
+#endif
+    imageStore(dst, p, vec4(edges, 0.0, 0.0));
+#elif defined(SMAA_WEIGHTS)
+    smaaMetrics = vec4(inv, vec2(size));
+#ifdef SMAA_WEIGHTS_SKIP
+    if (all(equal(texelFetch(src, p, 0).rg, vec2(0)))) {
+        imageStore(dst, p, vec4(0));
+        return;
+    }
+#endif
+    storeWeights(p);
+#elif defined(SMAA_BLEND)
+    smaaMetrics = vec4(inv, vec2(size));
+    vec4 offset;
+    SMAANeighborhoodBlendingVS(uv, offset);
+    imageStore(dst, p, SMAANeighborhoodBlendingPS(uv, offset, src, weights));
+#elif defined(SMAA_POSTMASK)
+    // Stock RCAS exactly as the plain post pass, attenuated by SMAA activity:
+    // no blending weight leaves the pixel at full RCAS, strong blending pulls
+    // it back towards the unsharpened color so AA edges are not re-hardened.
+    vec3 sharp;
+    FsrRcasF(sharp.r, sharp.g, sharp.b, uvec2(p), pc.con[0]);
+
+    // The weights pass runs at AA resolution. Fetch the four blending weights
+    // the neighborhood pass would use for this pixel: own left/bottom plus the
+    // right and lower neighbours. Clamp to the edge texel exactly like
+    // scale.comp's RCAS loads so an empty weights image is a pure passthrough.
+    vec2 aaTexel = 1.0 / vec2(textureSize(weights, 0));
+    vec2 lo = 0.5 * aaTexel;
+    vec2 hi = 1.0 - lo;
+    vec4 own = textureLod(weights, clamp(uv, lo, hi), 0.0);
+    vec4 right = textureLod(weights, clamp(uv + vec2(aaTexel.x, 0.0), lo, hi), 0.0);
+    vec4 down = textureLod(weights, clamp(uv + vec2(0.0, aaTexel.y), lo, hi), 0.0);
+    float activity = max(max(own.x, own.z), max(right.a, down.g));
+    float gain = 1.0 - clamp(activity, 0.0, 1.0);
+
+    vec3 base = texelFetch(src, p, 0).rgb;
+    imageStore(dst, p, vec4(mix(base, sharp, gain), 1.0));
+#else
+#error define exactly one of SMAA_EDGE, SMAA_WEIGHTS, SMAA_BLEND, SMAA_POSTMASK
+#endif
+}
+#endif

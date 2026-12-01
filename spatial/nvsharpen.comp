@@ -1,0 +1,47 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+// NVIDIA Image Scaling SDK 1.0.3, NIS_Scaler.h at 35e13ba316c98eeecf16f37eae70ce88019911f6.
+// The library supplies NVSharpen. Adapt its GLSL interface to vk_bench's combined
+// sampler, bounded RGBA8 output, and push constants. SDR only.
+#define NIS_GLSL 1
+#define NIS_SCALER 0
+#define sampler2D(image, state) image
+layout(binding=0) uniform sampler2D in_texture;
+layout(binding=1, rgba8) writeonly uniform image2D out_texture;
+layout(push_constant) uniform Params { uvec4 con[4]; } pc;
+
+const float kDetectRatio=2.0*1127.0/1024.0;
+const float kDetectThres=64.0/1024.0;
+const float kMinContrastRatio=2.0;
+const float kRatioNorm=1.0/8.0;
+const float kContrastBoost=1.0;
+const float kEps=1.0/255.0;
+const float kSharpStartY=0.45;
+const float kSharpScaleY=1.0/(0.9-0.45);
+float kSharpStrengthMin,kSharpStrengthScale,kSharpLimitMin,kSharpLimitScale;
+float kSrcNormX,kSrcNormY;
+
+// The stock no-viewport shader writes a full tile. Drop partial-tile stores
+// rather than relying on storage-image robustness outside the image extent.
+void boundedStore(ivec2 p, vec4 value) {
+    if (all(lessThan(p,imageSize(out_texture)))) imageStore(out_texture,p,value);
+}
+#define imageStore(image, pos, value) boundedStore(pos,value)
+#include "NIS_Scaler.h"
+#undef imageStore
+
+layout(local_size_x=NIS_THREAD_GROUP_SIZE) in;
+void main() {
+    // SDR strength mapping from the SDK's NVSharpenUpdateConfig.
+    float slider=clamp(uintBitsToFloat(pc.con[0].y),0.0,1.0)-0.5;
+    float minScale=slider>=0.0 ? 1.25 : 1.0;
+    float maxScale=slider>=0.0 ? 1.25 : 1.75;
+    kSharpStrengthMin=max(0.0,0.4+slider*minScale*1.2);
+    kSharpStrengthScale=1.6+slider*maxScale*1.8-kSharpStrengthMin;
+    kSharpLimitMin=max(0.1,0.14+slider*minScale*0.32);
+    kSharpLimitScale=0.5+slider*minScale*0.6-kSharpLimitMin;
+    vec2 inv=1.0/vec2(textureSize(in_texture,0));
+    kSrcNormX=inv.x; kSrcNormY=inv.y;
+    NVSharpen(gl_WorkGroupID.xy,gl_LocalInvocationID.x);
+}

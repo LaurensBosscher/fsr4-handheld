@@ -5,6 +5,34 @@ Proton) at **1280x800, 1920x1080 and 1920x1200** (its panel), presets Balanced, 
 upscaler qualifies: FSR 4 builds, DLSS through [HelixSR](https://github.com/lonewolf0622/HelixSR), XeSS, FSR 3.1. Every
 figure here is measured on the device at **15 W** (SimpleDeckyTDP's handheld limit) unless noted.
 
+**Spatial upscaling and SMAA:** [research README](research/spatial/README.md) with a quality–performance
+plot, Pareto frontier, and detailed results for FSR 1, Cross12, SMAA, and MAKO.
+
+## Spatial Gamescope trial
+
+For the packaged Ayaneo 2 trial (800p → 1200p by default), select a preset in the Steam launch options:
+`~/fsr1plus/gamescope-test/gamescope-ab.sh phase-sharp %command%`. Keep any existing game wrapper before `%command%`.
+
+- `phase`: no post-sharpening.
+- `phase-fused`: experimental fused brightness reconstruction without a separate sharpening filter.
+- `phase-sharp`: stock RCAS, equivalent to Steam Deck FSR sharpness **4/5**.
+- `phase-sharp-denoise`: the same RCAS strength with AMD's optional noise suppression.
+- `phase-sharp-luma`: bounded brightness-only sharpening for SDR; uses stock RCAS for HDR.
+- `phase-sharp-directional`: luma sharpening that boosts coherent edges and backs off on ambiguous texture.
+- `fsr`: stock FSR 1 control.
+- `sgsr`: stock Gamescope Snapdragon Game Super Resolution 1 control.
+
+Prefix `SPATIAL_INPUT=960p` and select 1536×960 in the game to try 960p → 1200p.
+
+Package with `python -m spatial.build_gamescope_trial`, using the Gamescope 3.17.0 `src/shaders`
+directory and the trial's original Gamescope binary. Generate the extra 1.25× and fused tables with
+`python -m spatial.fused`; see each command's `--help`.
+
+The spatial AA and sharpening experiments draw inspiration from Pascal Gilcher's
+[iMMERSE](https://github.com/martymcmodding/iMMERSE) project, particularly its SMAA and local-contrast
+sharpening shaders. Pascal granted permission to use the shaders in benchmarks and experiments and
+to use ideas and snippets in experiments, not to incorporate the full shader source into this project.
+
 ## Where it stands (2026-11-28)
 
 The best per-target choice so far, served to the game by this repo's **hybrid router** (below):
