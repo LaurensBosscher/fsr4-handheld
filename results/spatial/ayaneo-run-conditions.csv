@@ -1,0 +1,14 @@
+experiment,phase,timestamp,ac_online,battery_status,battery_percent,power_profile,ls1_sha256
+first-sweep,start,2026-12-01T10:41:12+01:00,0,Discharging,100,auto,626b196d799606cd4250b7b29e04228692ab70cf56a5d1bbb56d748c8219f0eb
+first-sweep,end,2026-12-01T10:42:42+01:00,0,Discharging,100,auto,626b196d799606cd4250b7b29e04228692ab70cf56a5d1bbb56d748c8219f0eb
+smaa-scheduling,start,,0,,99,,
+smaa-scheduling,end,,0,,98,,
+guidance,start,,0,,97,,
+guidance,end,,0,,96,,
+frontier-screen,start,2026-12-01T11:31:23+01:00,0,,83,auto,626b196d799606cd4250b7b29e04228692ab70cf56a5d1bbb56d748c8219f0eb
+frontier-screen,end,2026-12-01T11:35:26+01:00,0,,81,auto,
+frontier-confirm,start,2026-12-01T11:36:59+01:00,0,,80,auto,
+frontier-under-load,start,2026-12-01T11:40:46+01:00,0,,79,auto,
+frontier-under-load,end,2026-12-01T11:41:13+01:00,0,,78,auto,
+frontier-confirm-openarena,start,2026-12-01T11:40:09+01:00,0,,79,auto,
+frontier-confirm-openarena,end,2026-12-01T11:40:46+01:00,0,,79,auto,

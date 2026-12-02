@@ -1,0 +1,7 @@
+method,source_width,source_height,output_width,output_height,precision,transport,samples,warmup_min_ms,median_gpu_us,p95_gpu_us
+mako,1280,720,1920,1080,fp32,copy-private-output,48,500,835.520,882.480
+cross12,1280,720,1920,1080,fp32,copy-private-output,48,500,579.160,613.320
+cross12-smaa,1280,720,1920,1080,fp32,copy-private-output,48,500,878.720,946.200
+mako,1280,800,1920,1200,fp32,copy-private-output,48,500,968.420,1013.320
+cross12,1280,800,1920,1200,fp32,copy-private-output,48,500,583.800,671.240
+cross12-smaa,1280,800,1920,1200,fp32,copy-private-output,48,500,970.540,1066.880

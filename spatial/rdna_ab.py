@@ -93,8 +93,11 @@ def prepare(args):
         'weights-short': ('SMAA_WEIGHTS', 'SMAA_WEIGHTS_COMPACT', 'SMAA_SHORT_ORTHO'),
     }.items():
         bench.compile_module(name, directory / 'smaa_experiment.comp', defines)
-    clip = clip_frames(args.ffmpeg, args.clip, 1280, 800, 4, 0)[1:]
+    clip = (clip_frames(args.ffmpeg, args.clip, 1280, 800, 4, 0)[1:]
+            if args.clip is not None else None)
     for scene, (width, height, count) in SOURCES.items():
+        if scene == 'openarena' and clip is None:
+            continue
         for frame in range(count):
             if scene == 'controlled':
                 image = raster(width, height, frame, (.5,))
@@ -233,8 +236,11 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     path = lambda value: Path(value).resolve()
     prep = commands.add_parser('prepare')
-    for name in ('weights', 'headers', 'smaa', 'mako', 'clip', 'kit'):
+    for name in ('weights', 'headers', 'smaa', 'mako'):
         prep.add_argument(name, type=path)
+    prep.add_argument('clip', type=path, nargs='?',
+                      help='optional 1280x800 OpenArena capture; omit for synthetic-only tests')
+    prep.add_argument('kit', type=path)
     prep.add_argument('--ffmpeg', default='ffmpeg')
     bench = commands.add_parser('run')
     bench.add_argument('kit', type=path)

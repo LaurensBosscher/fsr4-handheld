@@ -1,0 +1,10 @@
+# Historical artifacts, filenames normalized relative to each experiment directory.
+# Only hashes are stored here; see the rerun instructions in research/spatial/MAKO.md.
+354cf46b238048ac0ec4f824a3b10c6a6672ddd6dfe89af9308bff09cb7b2be8  quality-cross12/source.ppm
+a9c732f41ad9270b9a8aec3a8a9e790d968569a13c408d53fe94092bd2efd9d6  quality-cross12/reference.ppm
+2d7635be325a69f4cca2b22fb96b3d812c007db15477af7e16376aafe1bf9454  quality-cross12/generated.ppm
+354cf46b238048ac0ec4f824a3b10c6a6672ddd6dfe89af9308bff09cb7b2be8  quality-cross12-smaa/source.ppm
+a9c732f41ad9270b9a8aec3a8a9e790d968569a13c408d53fe94092bd2efd9d6  quality-cross12-smaa/reference.ppm
+447b48d0f5eeaf00633a7700a0f439df78a63ce05c712f2674f633320e7c838b  quality-cross12-smaa/generated.ppm
+741483318c182812a4468f0d589cf1d931b4ea5860b8d8b5e4863d1cea525e30  MAKO-Decky-Cross12-Ayaneo.zip
+6a0317a67f7c3f3a0d2c3cbf19d135e86028e5ac86ea4d3b446a60fe9b460ce5  MAKO-Renderer-v5.5.0-local.2e7208a.dirty.fec8f16d.portable-linux.tar.xz

@@ -5,8 +5,9 @@ Proton) at **1280x800, 1920x1080 and 1920x1200** (its panel), presets Balanced, 
 upscaler qualifies: FSR 4 builds, DLSS through [HelixSR](https://github.com/lonewolf0622/HelixSR), XeSS, FSR 3.1. Every
 figure here is measured on the device at **15 W** (SimpleDeckyTDP's handheld limit) unless noted.
 
-**Spatial upscaling and SMAA:** [research README](research/spatial/README.md) with a quality–performance
-plot, Pareto frontier, and detailed results for FSR 1, Cross12, SMAA, and MAKO.
+**Spatial upscaling and SMAA:** [research, quality–performance plots, and results](research/spatial/README.md) for FSR 1,
+Cross12, SMAA, and MAKO. See the [iteration ledger](research/spatial/ITERATIONS.md),
+[test data and reproduction guide](research/spatial/DATASETS.md), and [MAKO integration notes](research/spatial/MAKO.md).
 
 ## Spatial Gamescope trial
 

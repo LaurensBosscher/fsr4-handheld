@@ -2,6 +2,10 @@
 
 The goal is a practical FSR 1 alternative for the Ayaneo 2 and similar devices: a color-only scaler for games with their own AA, and an optional spatial AA preset for older games without it. See the [latest 680M frontier](#ayaneo-2-frontier-after-rdna2-tuning); the earlier laptop benchmark below is a separate Radeon 8060S run.
 
+- [Experiment and code ledger](ITERATIONS.md): decisions, failed candidates, source revisions, and result tables; see also the [early Ayaneo harnesses](historical/README.md).
+- [Dataset and reproduction guide](DATASETS.md): inputs, source links, settings, splits, and availability.
+- [Exact synthetic benchmark fixtures](../../results/spatial/fixtures/rdna) and [MAKO Decky integration evidence](MAKO.md).
+
 ## Quality vs. performance · 800p → 1200p
 
 ![Scatter plot of reconstruction error versus GPU time, with the Pareto frontier marked](../../docs/img/spatial-pareto.png)
@@ -162,8 +166,10 @@ The phase-paired kernel is a benchmark candidate; no Gamescope preset was change
 
 - [Paired per-frame data](../../results/spatial/paired.csv) · [MAKO calibration](../../results/spatial/calibration.csv) · [40-screenshot summary](../../results/spatial/screenshot-summary.csv). Regenerate the plot and table with `python tools/spatial_pareto.py` (Matplotlib).
 - Sharpening: [motion scores](../../results/spatial/sharpen-motion.csv) · [1200p GPU timings](../../results/spatial/sharpen-timing-1200p.csv).
-- [Upstream SMAA](https://github.com/iryoku/smaa/tree/71c806a838bdd7d517df19192a20f0c61b3ca29d) supplies the published SMAA 1x algorithm and lookup tables. OpenArena uses the bundled `demo088-test1` replay, OpenGL 1 with multisampling and FXAA disabled.
+- Cross12 is a project implementation, not a port of LS1 or FSR 1. Phase borrows learned subpixel filters from [RAISR](https://arxiv.org/abs/1606.01299); Cross12 borrows the outline of [EASU's 12-tap footprint](https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h), not its filter. LS1 inspired reconstructing luma detail on top of conventional color reconstruction; its code and weights were not used in either method.
+- [SMAA: Enhanced Subpixel Morphological Antialiasing (Jimenez et al., Eurographics 2012)](https://www.iryoku.com/smaa/downloads/SMAA-Enhanced-Subpixel-Morphological-Antialiasing.pdf). [Reference SMAA at `71c806a`](https://github.com/iryoku/smaa/tree/71c806a838bdd7d517df19192a20f0c61b3ca29d) supplies the SMAA 1× algorithm and lookup tables.
 - Pascal Gilcher’s [iMMERSE](https://github.com/martymcmodding/iMMERSE) SMAA and local-contrast sharpening shaders inspired the experiments. License permits benchmarkings and experiments with the shaders and to use ideas and snippets in experiments, not to incorporate the full shader source. [HQAA](https://github.com/lordbean-git/HQAA) inspired using AA blend weights to attenuate sharpening. The iMMERSE and HQAA shaders themselves were not timed in the paired run.
+- Third-party gameplay images and videos are cited rather than mirrored. Original synthetic fixtures and numerical measurements are published here. LS1 results require a lawful local Lossless Scaling installation; no DLL or extracted code is shipped.
 
 ### Rerun the paired benchmark
 
@@ -211,3 +217,8 @@ Use `--modes` for the finalist subset, `--profile` in a separate run for stage t
 [`run-openarena-load.sh`](../../spatial/run-openarena-load.sh) to run a benchmark with a separate
 OpenArena instance rendering. The fixture requires the bundled 0.8.8 demo captured natively at 1280×800
 without AA; it is not included.
+
+To run only the original synthetic scenes, omit `OPENARENA_AA_OFF.mkv` before `KIT` in `prepare`
+and use `run … --scenes controlled partial aligned --modes off pair-fold --images`. This path requires
+neither gameplay footage nor Lossless Scaling. The [fixture archive](../../results/spatial/fixtures/rdna)
+lets you verify that the kit contains the exact controlled and boundary input pixels.
