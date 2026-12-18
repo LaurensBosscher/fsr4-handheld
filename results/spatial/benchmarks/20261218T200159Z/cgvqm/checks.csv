@@ -1,0 +1,9 @@
+check,status,detail,log_file
+cgvqm-workspace,PASS,workspace=/home/laurensarendbosscher/dev/cgvqm-eval; python=/home/laurensarendbosscher/dev/cgvqm-eval/.venv/bin/python,
+committed-tables-structure,PASS,14 scenes x 7 variants = 98 complete score rows; 40 screenshot rows; 2 sanity lines,
+score.py --validate-only,PASS,matches CGVQM.feature_diff,cgvqm/logs/score-validate-only.log
+reference-vs-reference sanity,PASS,generated sanity matches results/spatial/cgvqm/sanity.txt,cgvqm/logs/ref-vs-ref.log
+cached scores.csv regeneration,PASS,exit=0; 98 rows; max numeric abs diff 0 (tol 0),cgvqm/logs/score-cached-regenerate.log
+full-14-scene-rescoring,SKIP,NOT RUN by default; use --full-cgvqm for the 1-2 hour 14-scene CPU replay,
+analyze.py report,PASS,analysis.md byte-identical to committed results/spatial/cgvqm/analysis.md,cgvqm/logs/analyze.log
+bounded-scene-rescoring,SKIP,NOT RUN; set BENCH_CGVQM_SCENE=<scene> for one forced scene (minutes on CPU),

@@ -1,0 +1,14 @@
+host=192-168-1-112
+Linux 192-168-1-112 7.3.5-ogc2.1.fc45.x86_64 #1 SMP PREEMPT_DYNAMIC Mon Nov 23 19:56:04 UTC 2026 x86_64 GNU/Linux
+NAME="Bazzite"
+VERSION="45.20261123.1 (Silverblue)"
+RELEASE_TYPE=stable
+ID=bazzite
+ID_LIKE="fedora"
+VERSION_ID=45
+VERSION_CODENAME="Silverblue"
+PRETTY_NAME="Bazzite"
+DRM:
+power_supply:
+ADP1: status= capacity= online=0
+BAT0: status=Discharging capacity=96 online=

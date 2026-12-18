@@ -1,0 +1,14 @@
+{
+  "cli_mtime_utc": "2026-12-18T19:30:25Z",
+  "cli_sha256": "d7b22f4e3470ef7a88ea4c9239f027ef92c5f1f4fb6dc6c13e3e67b271299dfa",
+  "duration_seconds": 229.443,
+  "ended_utc": "2026-12-18T20:05:49Z",
+  "error": "",
+  "execution_mode": "ssh",
+  "exit_code": 0,
+  "mako_git_commit": "64f3930887f253ab0852e928f8bdab7754277529",
+  "remote_sha256": "d7b22f4e3470ef7a88ea4c9239f027ef92c5f1f4fb6dc6c13e3e67b271299dfa",
+  "repo_git_commit": "70ca5bb4b922b97ba7c8518e750984fcb6724478",
+  "run_id": "20261218T200159Z",
+  "started_utc": "2026-12-18T20:01:59Z"
+}
