@@ -144,6 +144,30 @@ local files: size and SHA-256 matched for 40/40. The store licence token in the
 art. Use the digests in the manifest, not the URL alone, to decide whether a
 download is the measured asset.
 
+## CGVQD video corpus
+
+The CGVQM comparison in [`CGVQM.md`](CGVQM.md) uses Intel's CGVQD v0.1.0
+release (`cgvqd_v0.1.0/cgvqd.zip.001` + `.002`) from
+<https://github.com/IntelLabs/CGVQM>. The release contains 1024×1024 rendered
+CG reference clips and their distorted variants; only the 14 unique `Ref`
+videos (Park and Street are duplicated under two artifact folders) were used as
+references, and all were decoded from the release. The distorted variants were
+not used as references.
+
+Preprocessing in [`cgvqm/prepare.py`](cgvqm/prepare.py):
+
+1. Decode RGB24 at native 1024×1024, 30 fps (Infiltrator and Meerkat 60 fps).
+2. Crop to 1020×1020 centred (`(1024-1020)/2 = 2` pixels on each side), giving
+   exact 3:2 geometry and dimensions divisible by 3 and 4.
+3. Build 680×680 inputs with two passes of exact 3:2 box reduction
+   (`reduce_axis`, float32, then `np.rint` to uint8); alpha is 255.
+4. Compare upsampled 1020×1020 outputs against the cropped reference over the
+   full frame, first 30 frames per scene (one CGVQM clip).
+5. The 40-screenshot set was rerun only as a separate RMSE cross-check with the
+   same binaries; it was not part of the CGVQM score.
+
+The dataset is not mirrored here; download it from the upstream release.
+
 ## Phase-table fits
 
 The published table is [`results/spatial/learned-1.5.npy`](../../results/spatial/learned-1.5.npy),

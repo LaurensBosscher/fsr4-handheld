@@ -2,6 +2,7 @@
 
 The goal is a practical FSR 1 alternative for the Ayaneo 2 and similar devices: a color-only scaler for games with their own AA, and an optional spatial AA preset for older games without it. See the [latest 680M frontier](#ayaneo-2-frontier-after-rdna2-tuning); the earlier laptop benchmark below is a separate Radeon 8060S run.
 
+- [CGVQM benchmark](CGVQM.md): Intel's CGVQD video corpus and CGVQM metric comparing MAKO 5.8 and PR #131 Cross12 on every scene; scripts in [`cgvqm/`](cgvqm/), tables in [`results/spatial/cgvqm`](../../results/spatial/cgvqm).
 - [Experiment and code ledger](ITERATIONS.md): decisions, failed candidates, source revisions, and result tables; see also the [early Ayaneo harnesses](historical/README.md).
 - [Dataset and reproduction guide](DATASETS.md): inputs, source links, settings, splits, and availability.
 - [Exact synthetic benchmark fixtures](../../results/spatial/fixtures/rdna) and [MAKO Decky integration evidence](MAKO.md).
