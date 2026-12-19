@@ -1,0 +1,13 @@
+MAKO quality result: PASS kind=spatial-scaling scene=crowd
+  method: cross12
+  spatial precision: fp32
+  factor: 1.33333
+  sharpness: 0.00000
+  anti-aliasing: off
+  scene time: 0.50000
+  extent: 1440x900 -> 1920x1200
+  GPU: AMD Radeon Graphics (RADV REMBRANDT)
+  mean absolute error: 0.00444 / 0.08000
+  focus-region error: 0.01096 / 0.12000
+  severe focus-error fraction: 0.00901 / 0.20000
+  fine-detail error: 0.01130 / 0.15000

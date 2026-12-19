@@ -40,8 +40,9 @@ set gives **9.1% lower** RMSE. The earlier direction is not reproduced by these 
     pinned comparator used in earlier experiments);
   - PR #131 head `fc46ec17` (`cross12.comp` and the SMAA passes).
   - Variants: `mako` (sharp 0), `mako+smaa` (SMAA 1×, sharp 0), `mako-s08` (shipped
-    default 0.8), `mako-s08+smaa`, `cross12` (sharp 0; Cross12 ignores sharpness,
-    bit-identical at `-s 0` and `-s 0.8`), `cross12+smaa`, and a bilinear anchor.
+    default 0.8), `mako-s08+smaa`, `cross12` (sharp 0; the archived `fc46ec17`
+    build ignores sharpness and is bit-identical at `-s 0` and `-s 0.8`),
+    `cross12+smaa`, and a bilinear anchor.
   - FP32, `--no-fp16`, Lavapipe (CPU): this Linux host has no Vulkan device for its
     8060S. The embedded SPIR-V is the production code; pixel output only, no timing
     conclusions are drawn from this run.
@@ -123,6 +124,13 @@ path; Cross12+SMAA is essentially at parity at 1200p and slightly slower at 1080
 MAKO Scaler's direct back-buffer write path was not enabled for that comparison.
 These timings were not measured in the CGVQM CPU run.
 
+Current reproducible benchmark medians from the latest Ayaneo 2 run
+[`20261219T141731Z`](../../results/spatial/benchmarks/20261219T141731Z) at
+1920×1200: unsharpened Cross12 1.5× **0.599 ms** vs MAKO FP16 **0.913 ms**
+(−34.4%), and sharpened Cross12 at `s=0.2` **0.726 ms** vs MAKO default
+`s=0.8` **0.910 ms** (−20.2%). All five ratios and exact targets are in
+[`benchmarks/README.md`](benchmarks/README.md#latest-verified-run).
+
 ## 40-screenshot RMSE cross-check
 
 [`screenshot_rmse.py`](cgvqm/screenshot_rmse.py) replays the same 40 held-out
@@ -158,6 +166,22 @@ scene) and 4-scene CGVQM validation (Bistro, Bridge, Clothes, Street; 30 frames)
 Full data: [`sharpness-rmse.json`](../../results/spatial/cgvqm/sharpness-rmse.json)
 and [`sharpness-cgvqm.json`](../../results/spatial/cgvqm/sharpness-cgvqm.json).
 `research/spatial/benchmarks/run.sh --sharpness-cgvqm` replays both.
+
+On-device sharpening cost at 1920×1200 from the latest verified run
+[`20261219T141731Z`](../../results/spatial/benchmarks/20261219T141731Z)
+(3-repeat paired medians; production precision: FP16 at 1.5×, FP32 elsewhere):
+
+| Ratio | Sharpness 0 | Sharpness 0.2 | Cost |
+|---|---:|---:|---:|
+| 1.5× | 599.0 µs | 725.7 µs | +21.1% |
+| 2× | 539.0 µs | 580.4 µs | +7.7% |
+| 4:3 | 682.7 µs | 758.0 µs | +11.0% |
+| 1.25× | 695.3 µs | 793.4 µs | +14.1% |
+| 1.2× | 714.6 µs | 791.2 µs | +10.7% |
+
+Any nonzero sharpness uses the same sharpened kernel branch. On clean CGVQD
+content, `0.2` is the best CGVQM-5 candidate; treat sharpening as an optional
+refinement for soft/TAA-smeared sources.
 
 ## Limitations
 

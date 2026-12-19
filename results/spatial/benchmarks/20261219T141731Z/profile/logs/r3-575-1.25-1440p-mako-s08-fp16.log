@@ -1,0 +1,24 @@
+MAKO spatial GPU profile: PASS schema=2
+  method: mako
+  spatial precision: fp16
+  factor: 1.250
+  sharpness: 0.800
+  anti-aliasing: off
+  frame-generation handoff: no
+  presentation format: rgba8
+  source: flat
+  presentation transport: copy-private-output
+  frame-generation transport: none
+  extent: 2048x1152 -> 2560x1440
+  GPU: AMD Radeon Graphics (RADV REMBRANDT)
+  timestamp valid bits: 64
+  timestamp period ns: 10.000
+  warm-up iterations: 312
+  warm-up ms: 507.271
+  samples: 48
+  gpu-time minimum us: 1190.120
+  gpu-time median us: 1397.500
+  gpu-time p95 us: 1576.600
+  gpu-time maximum us: 1636.040
+  gpu-time cv percent: 9.423
+  sample-us: 1377.600 1466.880 1480.840 1576.600 1636.040 1527.960 1556.640 1450.040 1306.040 1495.160 1511.640 1481.240 1393.400 1328.240 1634.440 1519.720 1407.760 1254.160 1226.120 1212.520 1219.680 1281.480 1460.360 1458.840 1485.240 1380.760 1241.000 1246.120 1235.360 1414.800 1505.480 1472.760 1420.320 1257.480 1223.840 1209.520 1199.760 1190.120 1205.720 1203.160 1237.280 1217.600 1329.680 1442.000 1460.480 1469.520 1401.600 1263.000

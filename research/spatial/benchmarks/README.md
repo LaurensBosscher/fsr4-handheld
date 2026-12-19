@@ -38,6 +38,62 @@ the other exact ratios. On hardware without `shaderFloat16`, remove the `-fp16`
 methods from `BENCH_METHODS`/`BENCH_QUALITY_METHODS`; otherwise the run fails
 because it did not exercise the FP16 path.
 
+## Latest verified run
+
+The authoritative full run is
+[`20261219T141731Z`](../../../results/spatial/benchmarks/20261219T141731Z) on
+the Ayaneo 2 (Radeon 680M, RADV Rembrandt). It passed **60/60 quality cases,
+648/648 profile invocations, and 10/10 CGVQM checks** in 822.6 s (13 min 43 s).
+It covers 12 profile methods across 18 exact ratio/resolution cells × 3
+repeats and 5 ratios × 4 quality methods × sharpness `0`, `0.2`, `0.8`.
+
+The earlier 4-method / 216-invocation run
+[`20261218T200159Z`](../../../results/spatial/benchmarks/20261218T200159Z)
+remains archived for historical comparison. Its device state was different, so
+absolute µs should not be compared across the two runs:
+
+| | Archived run `20261218T200159Z` | Latest run `20261219T141731Z` |
+|---|---|---|
+| Bazzite | `45.20261123` | `45.20261217` |
+| Kernel | `7.3.5` | `7.3.9` |
+| Power probe | discharging 96%, `ADP1 online=0` | AC online, battery 111% |
+| Methods / invocations | 4 / 216 | 12 / 648 |
+| Quality cases | 10 | 60 |
+| Duration | 229.4 s | 822.6 s |
+
+Latest 1920×1200 paired medians (GPU µs, 3 repeats × 48 samples; production
+precision is FP16 at 1.5× and FP32 at the other ratios):
+
+| Ratio | Cross12 s=0 | Cross12 sharpened s=0.2 | MAKO FP16 s=0 | MAKO default s=0.8 FP16 | Cross12 vs MAKO FP16 | Cross12 s=0.2 vs MAKO default |
+|---|---:|---:|---:|---:|---:|---:|
+| 1.5× | **599.0** | 725.7 | 913.1 | 909.8 | **−34.4%** | **−20.2%** |
+| 2× | **539.0** | 580.4 | 851.4 | 849.1 | **−36.7%** | **−31.6%** |
+| 4:3 | **682.7** | 758.0 | 911.0 | 897.7 | **−25.1%** | **−15.6%** |
+| 1.25× | **695.3** | 793.4 | 924.8 | 929.3 | **−24.8%** | **−14.6%** |
+| 1.2× | **714.6** | 791.2 | 943.4 | 930.4 | **−24.3%** | **−15.0%** |
+
+Across all 18 exact ratio/resolution cells, unsharpened Cross12 is faster than
+MAKO FP16 in every cell by **7.9–37.2%** (narrowest: 4:3 at 1440p). Sharpened
+Cross12 at `s=0.2` vs MAKO default `s=0.8` is faster in 17/18 cells by up to
+34.4%; the 4:3 1440p cell is 2.5% slower. Cross12+SMAA is a separate,
+expensive option: at 1200p it adds 39.0–73.9% over unsharpened Cross12
+(749–1241 µs).
+
+Sharpening cost at 1920×1200, 3-repeat paired medians from the latest run
+(production precision):
+
+| Ratio | Sharpness 0 | Sharpness 0.2 | Cost |
+|---|---:|---:|---:|
+| 1.5× | 599.0 µs | 725.7 µs | +21.1% |
+| 2× | 539.0 µs | 580.4 µs | +7.7% |
+| 4:3 | 682.7 µs | 758.0 µs | +11.0% |
+| 1.25× | 695.3 µs | 793.4 µs | +14.1% |
+| 1.2× | 714.6 µs | 791.2 µs | +10.7% |
+
+Any nonzero sharpness uses the same sharpened kernel branch. See the
+[CGVQM sharpness study](../CGVQM.md#sharpness-sweep-current-15-table) for the
+quality sweep; on clean CGVQD content, `0.2` is the best CGVQM-5 candidate.
+
 ## Usage
 
 ```sh
@@ -169,11 +225,12 @@ failed SSH connection fails the run with the probe/setup logs preserved.
 
 ## Typical runtime
 
-- Standard SSH verification: roughly 8–12 minutes depending on link/device speed
-  (12 methods across 19 exact ratio/resolution cells × 3 repeats, plus 60 quality
-  invocations and ~35 s of CGVQM validation/sanity/analyze checks). The earlier
-  4-method run took 3 min 49 s on the Ayaneo 2 in
-  `results/spatial/benchmarks/20261218T200159Z`.
+- Standard SSH verification: roughly 12–14 minutes depending on link/device speed
+  (12 methods across 18 exact ratio/resolution cells × 3 repeats, plus 60 quality
+  invocations and ~35 s of CGVQM validation/sanity/analyze checks). The latest
+  full run took **13 min 43 s** on the Ayaneo 2 in
+  `results/spatial/benchmarks/20261219T141731Z`; the earlier 4-method run took
+  3 min 49 s in `results/spatial/benchmarks/20261218T200159Z`.
 - Local reduced parser/protocol smoke (e.g. `BENCH_REPEATS=1 BENCH_SAMPLES=2
   BENCH_WARMUP_ITERS=1 BENCH_WARMUP_MS=0 BENCH_RATIOS=1.5 BENCH_SIZES=1200p
   BENCH_METHODS='cross12' BENCH_QUALITY_METHODS='cross12'

@@ -1,0 +1,2 @@
+skipped 1.5 at 1440p (2560x1440): 2560x1440 not divisible by 3 for exact 1.5 ratio
+skipped 1.2 at 1440p (2560x1440): 2560x1440 not divisible by 6 for exact 1.2 ratio
