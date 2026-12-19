@@ -77,10 +77,35 @@ checks cached-reference arithmetic against `CGVQM.feature_diff` without scoring
 clips. The reference-vs-reference sanity result is in
 `results/spatial/cgvqm/sanity.txt`.
 
+ ## Sharpness reproduction
+
+The fused Cross12 sharpening model used for the sharpness study is in
+`sharp_sweep.py` (exact NumPy replica of the production 1.5× kernel) and
+`score_sharpness.py` (CGVQM-2 / CGVQM-5 on selected scenes). The exact table
+used by the frozen results is committed as `phase-1.5.npy`; a workspace
+`tables/phase-1.5.npy` takes precedence.
+
+```sh
+export CGVQM_WORKSPACE=~/dev/cgvqm-eval
+# 14-scene RGB RMSE sweep, levels 0..1 (default 5 frames/scene)
+python research/spatial/cgvqm/sharp_sweep.py --frames 5 \
+  --out results/spatial/cgvqm/sharpness-rmse.json
+# CGVQM sharpness validation subset (Bistro, Bridge, Clothes, Street; 30 frames)
+python research/spatial/cgvqm/score_sharpness.py --frames 30 \
+  --levels 0 0.1 0.2 0.4 0.8 \
+  --out results/spatial/cgvqm/sharpness-cgvqm.json
+```
+
+The committed results are `results/spatial/cgvqm/sharpness-rmse.json` and
+`results/spatial/cgvqm/sharpness-cgvqm.json`. `research/spatial/benchmarks/run.sh`
+checks their structure by default and replays both with `--sharpness-cgvqm`.
+
 ## Results
 
 - `results/spatial/cgvqm/scores.csv`: 14 scenes × 7 variants with RMSE,
-  CGVQM-2 and CGVQM-5 mean/max.
+  CGVQM-2 and CGVQM-5 mean/max. These baseline ML scores were rendered from PR
+  #131's original `fc46ec17` Cross12 table; the shipped branch uses the refit
+  table and its sharpness results are in `sharpness-*.json`.
 - `results/spatial/cgvqm/screenshot-rmse.csv`: 40-screenshot RMSE cross-check.
 - `results/spatial/cgvqm/analysis.md`: generated per-scene tables and CIs.
 - `results/spatial/cgvqm/report.md` equivalent is maintained as

@@ -2,7 +2,7 @@
 """Cross12 spatial scaling quality/performance/CGVQM verification runner.
 
 See README.md beside this file for environment overrides and output layout.
-Standard entry point: research/spatial/benchmarks/run.sh [--full-cgvqm]
+Standard entry point: research/spatial/benchmarks/run.sh [--full-cgvqm] [--sharpness-cgvqm]
 """
 from __future__ import annotations
 
@@ -43,11 +43,41 @@ RATIOS = [
 ]
 
 METHOD_SPECS = {
-    "cross12": {"cli_method": "cross12", "fp_arg": "--no-fp16", "precision": "fp32"},
-    "cross12-smaa": {"cli_method": "cross12-smaa", "fp_arg": "--no-fp16", "precision": "fp32"},
-    "mako-fp32": {"cli_method": "mako", "fp_arg": "--no-fp16", "precision": "fp32"},
-    "mako-fp16": {"cli_method": "mako", "fp_arg": "-a", "precision": "fp16"},
+    "cross12": {"cli_method": "cross12", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "base"},
+    "cross12-fp16": {"cli_method": "cross12", "fp_arg": "-a", "precision": "cross12-fp16-auto", "sharpness": "base"},
+    "cross12-smaa": {"cli_method": "cross12-smaa", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "base"},
+    "cross12-smaa-fp16": {"cli_method": "cross12-smaa", "fp_arg": "-a", "precision": "cross12-fp16-auto", "sharpness": "base"},
+    "cross12-sharp": {"cli_method": "cross12", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "cross12-sharp"},
+    "cross12-sharp-fp16": {"cli_method": "cross12", "fp_arg": "-a", "precision": "cross12-fp16-auto", "sharpness": "cross12-sharp"},
+    "cross12-sharp-smaa": {"cli_method": "cross12-smaa", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "cross12-sharp"},
+    "cross12-sharp-smaa-fp16": {"cli_method": "cross12-smaa", "fp_arg": "-a", "precision": "cross12-fp16-auto", "sharpness": "cross12-sharp"},
+    "mako-fp32": {"cli_method": "mako", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "base"},
+    "mako-fp16": {"cli_method": "mako", "fp_arg": "-a", "precision": "fp16", "sharpness": "base"},
+    "mako-s08-fp32": {"cli_method": "mako", "fp_arg": "--no-fp16", "precision": "fp32", "sharpness": "mako-default"},
+    "mako-s08-fp16": {"cli_method": "mako", "fp_arg": "-a", "precision": "fp16", "sharpness": "mako-default"},
 }
+
+PAIR_COMPARISONS = [
+    ("cross12", "mako-fp32"),
+    ("cross12", "mako-fp16"),
+    ("cross12-fp16", "mako-fp16"),
+    ("cross12-fp16", "mako-fp32"),
+    ("cross12-smaa", "mako-fp32"),
+    ("cross12-smaa", "mako-fp16"),
+    ("cross12-smaa-fp16", "mako-fp16"),
+    ("cross12-smaa-fp16", "mako-fp32"),
+    ("cross12-smaa", "cross12"),
+    ("cross12-smaa-fp16", "cross12-fp16"),
+    ("cross12-sharp", "cross12"),
+    ("cross12-sharp-fp16", "cross12-fp16"),
+    ("cross12-sharp-smaa", "cross12-smaa"),
+    ("cross12-sharp-smaa-fp16", "cross12-smaa-fp16"),
+    ("cross12-sharp", "mako-s08-fp16"),
+    ("cross12-sharp-fp16", "mako-s08-fp16"),
+    ("mako-fp32", "mako-fp16"),
+    ("mako-s08-fp32", "mako-fp32"),
+    ("mako-s08-fp16", "mako-fp16"),
+]
 
 SIZE_ALIASES = {
     "1200p": ("1920", "1200"),
@@ -76,18 +106,20 @@ TIMING_FIELDS = [
 
 SUMMARY_FIELDS = [
     "ratio", "factor", "numerator", "denominator", "output_name", "width", "height",
-    "source_width", "source_height", "method", "cli_method", "precision", "repeats",
+    "source_width", "source_height", "method", "cli_method", "precision", "sharpness", "repeats",
     "median_gpu_us", "min_gpu_us", "max_gpu_us", "mean_gpu_us", "stdev_gpu_us",
     "presentation_transport", "gpu",
 ]
 
 PAIR_SUMMARY_FIELDS = [
     "ratio", "factor", "output_name", "width", "height", "left_method",
-    "right_method", "repeats", "left_gpu_us_median", "right_gpu_us_median",
-    "delta_us_median", "ratio_left_over_right_median", "ratio_min", "ratio_max",
+    "right_method", "left_sharpness", "right_sharpness", "repeats",
+    "left_gpu_us_median", "right_gpu_us_median", "delta_us_median",
+    "ratio_left_over_right_median", "ratio_min", "ratio_max",
 ]
 
 CGVQM_FIELDS = ["check", "status", "detail", "log_file"]
+SHARPNESS_LEVELS = ["0", "0.1", "0.2", "0.4", "0.8"]
 
 
 class VerifyError(RuntimeError):
@@ -115,6 +147,32 @@ def env_bool(name: str, default: bool) -> bool:
     if raw is None:
         return default
     return raw.strip().lower() not in {"0", "false", "no", "off", ""}
+
+
+def method_sharpness(cfg: dict, method: str) -> str:
+    mode = METHOD_SPECS[method].get("sharpness", "base")
+    if mode == "cross12-sharp":
+        return cfg["sharp_level"]
+    if mode == "mako-default":
+        return cfg["mako_sharp_level"]
+    return cfg["sharpness"]
+
+
+def expected_precision(spec: dict, ratio: dict) -> str:
+    precision = spec["precision"]
+    if precision == "cross12-fp16-auto":
+        # Cross12 only selects FP16 for the 1.5x pair kernel; the other exact
+        # ratios stay FP32. A 1.5x run must actually report FP16 so the
+        # production fast path is covered rather than silently falling back.
+        return "fp16" if ratio["label"] == "1.5" else "fp32"
+    return precision
+
+
+def sharpness_matches(actual_text: str, expected: str) -> bool:
+    try:
+        return abs(float(actual_text) - float(expected)) < 1e-4
+    except (TypeError, ValueError):
+        return False
 
 
 def parse_ratio(token: str) -> dict:
@@ -318,9 +376,11 @@ def write_environment(runner: Runner, cfg: dict, meta: dict) -> None:
         f"bench_warmup_ms={cfg['warmup_ms']}",
         f"bench_warmup_iters={cfg['warmup_iters']}",
         f"bench_sharpness={cfg['sharpness']}",
+        f"bench_sharp_level={cfg['sharp_level']}",
+        f"bench_mako_sharp_level={cfg['mako_sharp_level']}",
         f"bench_quality_width={cfg['quality_width']}",
         f"bench_quality_height={cfg['quality_height']}",
-        f"bench_quality_sharpness={cfg['quality_sharpness']}",
+        f"bench_quality_sharpness_levels={cfg['quality_sharpness_raw']}",
         f"bench_scene={cfg['scene']}",
         f"bench_scene_time={cfg['scene_time']}",
         f"bench_gpu={cfg['gpu']}",
@@ -453,8 +513,8 @@ def parse_quality_output(text: str) -> dict:
 
 
 def quality_row_from_log(run_dir: Path, cfg: dict, ratio: dict, method: str,
-                         log_path: Path, rc: int, text: str, duration: float,
-                         src: tuple[int, int]) -> dict:
+                         sharpness: str, log_path: Path, rc: int, text: str,
+                         duration: float, src: tuple[int, int]) -> dict:
     spec = METHOD_SPECS[method]
     parsed = parse_quality_output(text)
     failures: list[str] = []
@@ -464,8 +524,11 @@ def quality_row_from_log(run_dir: Path, cfg: dict, ratio: dict, method: str,
         failures.append(f"result={parsed.get('result', 'missing')}")
     if parsed.get("method") != spec["cli_method"]:
         failures.append(f"method={parsed.get('method', 'missing')} expected={spec['cli_method']}")
-    if parsed.get("precision") != spec["precision"]:
-        failures.append(f"precision={parsed.get('precision', 'missing')} expected={spec['precision']}")
+    expected_prec = expected_precision(spec, ratio)
+    if parsed.get("precision") != expected_prec:
+        failures.append(f"precision={parsed.get('precision', 'missing')} expected={expected_prec}")
+    if not sharpness_matches(parsed.get("sharpness", ""), sharpness):
+        failures.append(f"sharpness={parsed.get('sharpness', 'missing')} expected={sharpness}")
     expected_extent = f"{src[0]}x{src[1]} -> {cfg['quality_width']}x{cfg['quality_height']}"
     if parsed.get("extent") != expected_extent:
         failures.append(f"extent={parsed.get('extent', 'missing')} expected={expected_extent}")
@@ -490,7 +553,7 @@ def quality_row_from_log(run_dir: Path, cfg: dict, ratio: dict, method: str,
         "precision": parsed.get("precision", ""),
         "scene": cfg["scene"],
         "scene_time": cfg["scene_time"],
-        "sharpness": cfg["quality_sharpness"],
+        "sharpness": sharpness,
         "exit_code": rc,
         "result": "PASS" if not failures else "FAIL",
         "mean_absolute_error": parsed.get("mean_absolute_error", ""),
@@ -522,26 +585,37 @@ def run_quality(runner: Runner, cfg: dict) -> list[dict]:
             )
         for method in cfg["quality_methods"]:
             spec = METHOD_SPECS[method]
-            args = [
-                "spatial-quality-regression", "-m", spec["cli_method"],
-                "-w", str(cfg["quality_width"]), "-h", str(cfg["quality_height"]),
-                "-f", ratio["factor"], "-s", str(cfg["quality_sharpness"]),
-                "-t", str(cfg["scene_time"]), "-c", cfg["scene"], spec["fp_arg"],
-            ]
-            if cfg["gpu"]:
-                args += ["-g", cfg["gpu"]]
-            log_path = logs_dir / f"{slugify(ratio['label'])}-{method}.log"
-            cmd, display = runner.cli_command(args)
-            rc, out, duration = runner.run(
-                cmd, display, log_path,
-                env=runner.local_cli_env() if runner.cfg["device_host"] == "local" else None,
-            )
-            if runner.cfg["device_host"] != "local" and rc == 255:
-                raise VerifyError(f"SSH transport failure during quality {ratio['label']} {method}")
-            row = quality_row_from_log(run_dir, cfg, ratio, method, log_path, rc, out, duration, src)
-            csv_append(csv_path, QUALITY_FIELDS, row)
-            rows.append(row)
-            print(f"quality {ratio['label']} {method}: {row['result']} ({row['failure_reason'] or 'ok'})", flush=True)
+            for sharpness in cfg["quality_sharpness_levels"]:
+                args = [
+                    "spatial-quality-regression", "-m", spec["cli_method"],
+                    "-w", str(cfg["quality_width"]), "-h", str(cfg["quality_height"]),
+                    "-f", ratio["factor"], "-s", str(sharpness),
+                    "-t", str(cfg["scene_time"]), "-c", cfg["scene"], spec["fp_arg"],
+                ]
+                if cfg["gpu"]:
+                    args += ["-g", cfg["gpu"]]
+                log_path = logs_dir / (
+                    f"{slugify(ratio['label'])}-{method}-s{slugify(str(sharpness))}.log"
+                )
+                cmd, display = runner.cli_command(args)
+                rc, out, duration = runner.run(
+                    cmd, display, log_path,
+                    env=runner.local_cli_env() if runner.cfg["device_host"] == "local" else None,
+                )
+                if runner.cfg["device_host"] != "local" and rc == 255:
+                    raise VerifyError(
+                        f"SSH transport failure during quality {ratio['label']} {method} s={sharpness}"
+                    )
+                row = quality_row_from_log(
+                    run_dir, cfg, ratio, method, str(sharpness), log_path, rc, out, duration, src
+                )
+                csv_append(csv_path, QUALITY_FIELDS, row)
+                rows.append(row)
+                print(
+                    f"quality {ratio['label']} {method} s={sharpness}: "
+                    f"{row['result']} ({row['failure_reason'] or 'ok'})",
+                    flush=True,
+                )
     return rows
 
 
@@ -572,8 +646,8 @@ def parse_profile_output(text: str) -> dict:
 
 
 def profile_row_from_log(run_dir: Path, cfg: dict, repeat: int, seq: int, cell: dict,
-                         ratio: dict, method: str, log_path: Path, rc: int, text: str,
-                         duration: float) -> dict:
+                         ratio: dict, method: str, sharpness: str, log_path: Path,
+                         rc: int, text: str, duration: float) -> dict:
     spec = METHOD_SPECS[method]
     parsed = parse_profile_output(text)
     failures: list[str] = []
@@ -583,8 +657,11 @@ def profile_row_from_log(run_dir: Path, cfg: dict, repeat: int, seq: int, cell: 
         failures.append(f"result={parsed.get('result', 'missing')}")
     if parsed.get("method") != spec["cli_method"]:
         failures.append(f"method={parsed.get('method', 'missing')} expected={spec['cli_method']}")
-    if parsed.get("precision") != spec["precision"]:
-        failures.append(f"precision={parsed.get('precision', 'missing')} expected={spec['precision']}")
+    expected_prec = expected_precision(spec, ratio)
+    if parsed.get("precision") != expected_prec:
+        failures.append(f"precision={parsed.get('precision', 'missing')} expected={expected_prec}")
+    if not sharpness_matches(parsed.get("sharpness", ""), sharpness):
+        failures.append(f"sharpness={parsed.get('sharpness', 'missing')} expected={sharpness}")
     expected_extent = f"{cell['source_width']}x{cell['source_height']} -> {cell['width']}x{cell['height']}"
     if parsed.get("extent") != expected_extent:
         failures.append(f"extent={parsed.get('extent', 'missing')} expected={expected_extent}")
@@ -614,7 +691,7 @@ def profile_row_from_log(run_dir: Path, cfg: dict, repeat: int, seq: int, cell: 
         "method": method,
         "cli_method": spec["cli_method"],
         "precision": parsed.get("precision", ""),
-        "sharpness": cfg["sharpness"],
+        "sharpness": sharpness,
         "samples": cfg["samples"],
         "warmup_ms": cfg["warmup_ms"],
         "warmup_iters": cfg["warmup_iters"],
@@ -663,6 +740,7 @@ def run_profile(runner: Runner, cfg: dict) -> list[dict]:
     with open(run_dir / "profile" / "plan.json", "w") as fh:
         json.dump({
             "ratios": cfg["ratios"], "sizes": cfg["sizes"], "methods": cfg["methods"],
+            "method_sharpness": {m: method_sharpness(cfg, m) for m in cfg["methods"]},
             "repeats": cfg["repeats"], "cells": [
                 {"ratio": c["ratio"]["label"], "output_name": c["output_name"],
                  "width": c["width"], "height": c["height"],
@@ -709,10 +787,11 @@ def run_profile(runner: Runner, cfg: dict) -> list[dict]:
             for method in ordered_methods:
                 seq += 1
                 spec = METHOD_SPECS[method]
+                sharpness = method_sharpness(cfg, method)
                 args = [
                     "spatial-profile", "-m", spec["cli_method"],
                     "-w", str(cell["width"]), "-h", str(cell["height"]),
-                    "-f", ratio["factor"], "-s", str(cfg["sharpness"]),
+                    "-f", ratio["factor"], "-s", str(sharpness),
                     "-u", str(cfg["warmup_iters"]), "-W", str(cfg["warmup_ms"]),
                     "-n", str(cfg["samples"]), spec["fp_arg"],
                 ]
@@ -738,7 +817,7 @@ def run_profile(runner: Runner, cfg: dict) -> list[dict]:
                         f"SSH transport failure during performance {ratio['label']} {cell['output_name']} {method}"
                     )
                 row = profile_row_from_log(
-                    run_dir, cfg, repeat, seq, cell, ratio, method,
+                    run_dir, cfg, repeat, seq, cell, ratio, method, sharpness,
                     log_path, rc, out, duration,
                 )
                 csv_append(raw_path, TIMING_FIELDS, row)
@@ -809,6 +888,7 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
                 "method": method,
                 "cli_method": first["cli_method"],
                 "precision": first["precision"],
+                "sharpness": first["sharpness"],
                 "repeats": len(values),
                 "median_gpu_us": f"{statistics.median(values):.3f}",
                 "min_gpu_us": f"{min(values):.3f}",
@@ -820,15 +900,9 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
             })
     csv_write(profile_dir / "timing-summary.csv", SUMMARY_FIELDS, summary_rows)
 
-    pairs = [
-        ("cross12", "mako-fp32"),
-        ("cross12", "mako-fp16"),
-        ("cross12-smaa", "mako-fp32"),
-        ("cross12-smaa", "mako-fp16"),
-        ("cross12-smaa", "cross12"),
-        ("mako-fp32", "mako-fp16"),
-    ]
+    pairs = PAIR_COMPARISONS
     by_repeat_cell: dict[tuple[int, str, str], dict[str, float]] = {}
+    sharpness_by_repeat_cell: dict[tuple[int, str, str], dict[str, str]] = {}
     meta_by_key: dict[tuple[int, str, str], dict] = {}
     for r in pass_rows:
         try:
@@ -837,11 +911,13 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
             continue
         key = (int(r["repeat"]), r["ratio"], r["output_name"])
         by_repeat_cell.setdefault(key, {})[r["method"]] = value
+        sharpness_by_repeat_cell.setdefault(key, {})[r["method"]] = r["sharpness"]
         meta_by_key.setdefault(key, r)
     pair_rows: list[dict] = []
     for key in sorted(by_repeat_cell, key=lambda k: (k[0], ratio_order.get(k[1], 999), size_order.get(k[2], 999))):
         repeat, ratio_label, output_name = key
         values = by_repeat_cell[key]
+        sharpness_values = sharpness_by_repeat_cell[key]
         meta = meta_by_key[key]
         for left, right in pairs:
             if left not in values or right not in values:
@@ -851,13 +927,16 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
                 "repeat": repeat, "ratio": ratio_label, "factor": meta["factor"],
                 "output_name": output_name, "width": meta["width"], "height": meta["height"],
                 "left_method": left, "right_method": right,
+                "left_sharpness": sharpness_values.get(left, ""),
+                "right_sharpness": sharpness_values.get(right, ""),
                 "left_median_gpu_us": f"{lv:.3f}", "right_median_gpu_us": f"{rv:.3f}",
                 "delta_us": f"{lv - rv:.3f}",
                 "ratio_left_over_right": f"{lv / rv:.4f}" if rv else "",
             })
     pair_fields = [
         "repeat", "ratio", "factor", "output_name", "width", "height", "left_method",
-        "right_method", "left_median_gpu_us", "right_median_gpu_us", "delta_us",
+        "right_method", "left_sharpness", "right_sharpness",
+        "left_median_gpu_us", "right_median_gpu_us", "delta_us",
         "ratio_left_over_right",
     ]
     csv_write(profile_dir / "paired.csv", pair_fields, pair_rows)
@@ -886,6 +965,8 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
             "height": first["height"],
             "left_method": left,
             "right_method": right,
+            "left_sharpness": first.get("left_sharpness", ""),
+            "right_sharpness": first.get("right_sharpness", ""),
             "repeats": len(grp),
             "left_gpu_us_median": f"{statistics.median(left_vals):.3f}",
             "right_gpu_us_median": f"{statistics.median(right_vals):.3f}",
@@ -903,7 +984,7 @@ def aggregate_profile(runner: Runner, cfg: dict, raw_rows: list[dict]) -> tuple[
             break
     ratio_rows = [r for r in summary_rows if r["output_name"] == primary_output]
     ratio_fields = [
-        "ratio", "factor", "output_name", "width", "height", "method", "repeats",
+        "ratio", "factor", "output_name", "width", "height", "method", "sharpness", "repeats",
         "median_gpu_us", "min_gpu_us", "max_gpu_us",
     ]
     csv_write(profile_dir / "ratio-summary.csv", ratio_fields, ratio_rows)
@@ -933,7 +1014,10 @@ def prepare_cgvqm_iso(run_dir: Path, ws: Path) -> Path:
             os.symlink(src.resolve(), iso / name)
     ws_results = ws / "results"
     if ws_results.exists():
-        for name in ("scores.csv", "analysis.md", "screenshot-rmse.csv", "sanity.txt"):
+        for name in (
+        "scores.csv", "analysis.md", "screenshot-rmse.csv", "sanity.txt",
+        "sharpness-rmse.json", "sharpness-cgvqm.json",
+    ):
             src = ws_results / name
             if src.exists():
                 shutil.copy2(src, iso / "results" / name)
@@ -941,6 +1025,39 @@ def prepare_cgvqm_iso(run_dir: Path, ws: Path) -> Path:
         if rows_src.exists():
             shutil.copytree(rows_src, iso / "results/rows", dirs_exist_ok=True)
     return iso
+
+
+def compare_json_values(generated, committed, tolerance: float, path: str = "$") -> tuple[bool, str]:
+    """Compare deterministic JSON metric trees numerically within tolerance."""
+    if isinstance(committed, dict):
+        if not isinstance(generated, dict):
+            return False, f"{path}: type mismatch"
+        if set(generated) != set(committed):
+            return False, f"{path}: keys differ generated={sorted(generated)} committed={sorted(committed)}"
+        for key in committed:
+            ok, detail = compare_json_values(generated[key], committed[key], tolerance, f"{path}.{key}")
+            if not ok:
+                return ok, detail
+        return True, "equal"
+    if isinstance(committed, list):
+        if not isinstance(generated, list) or len(generated) != len(committed):
+            return False, f"{path}: list length mismatch"
+        for i, (g, c) in enumerate(zip(generated, committed)):
+            ok, detail = compare_json_values(g, c, tolerance, f"{path}[{i}]")
+            if not ok:
+                return ok, detail
+        return True, "equal"
+    if isinstance(committed, (int, float)) and not isinstance(committed, bool):
+        try:
+            diff = abs(float(generated) - float(committed))
+        except (TypeError, ValueError):
+            return False, f"{path}: non-numeric generated={generated!r}"
+        if diff > tolerance:
+            return False, f"{path}: {generated} vs {committed} (diff {diff:.6g} > {tolerance:g})"
+        return True, "equal"
+    if generated != committed:
+        return False, f"{path}: {generated!r} vs {committed!r}"
+    return True, "equal"
 
 
 def compare_csv_tables(generated: Path, committed: Path, tolerance: float) -> tuple[bool, str]:
@@ -1045,6 +1162,41 @@ def run_cgvqm(runner: Runner, cfg: dict) -> list[dict]:
     iso = prepare_cgvqm_iso(run_dir, ws)
     env = cgvqm_env(cfg, iso, ws)
     env.setdefault("PYTHONUNBUFFERED", "1")
+
+    # Structural check of committed sharpness research tables.
+    try:
+        rmse_doc = json.loads((COMMITTED_CGVQM / "sharpness-rmse.json").read_text())
+        cgvqm_doc = json.loads((COMMITTED_CGVQM / "sharpness-cgvqm.json").read_text())
+        problems = []
+        rmse_rows = rmse_doc.get("rows", [])
+        rmse_mean = rmse_doc.get("mean", {})
+        if len(rmse_rows) != 14:
+            problems.append(f"expected 14 RGB RMSE sweep scenes, found {len(rmse_rows)}")
+        required_levels = [float(lv) for lv in SHARPNESS_LEVELS]
+        mean_levels = {round(float(k), 4) for k in rmse_mean}
+        missing_rmse = [lv for lv in required_levels if lv not in mean_levels]
+        if missing_rmse:
+            problems.append(f"missing RMSE sweep levels {missing_rmse}")
+        if len(cgvqm_doc) != 4:
+            problems.append(f"expected 4 CGVQM sharpness scenes, found {len(cgvqm_doc)}")
+        for entry in cgvqm_doc:
+            levels = [round(float(x), 4) for x in entry.get("levels", [])]
+            if levels != required_levels:
+                problems.append(f"{entry.get('scene')}: levels {levels} != {required_levels}")
+            variants = entry.get("variants", [])
+            if len(variants) != len(SHARPNESS_LEVELS):
+                problems.append(f"{entry.get('scene')}: {len(variants)} variants")
+            for variant in variants:
+                for field in ("rgb_rmse", "cgvqm-2", "cgvqm-5"):
+                    if field not in variant:
+                        problems.append(f"{entry.get('scene')} s={variant.get('level')}: missing {field}")
+        add_check(
+            "committed-sharpness-structure", "PASS" if not problems else "FAIL",
+            "; ".join(problems) if problems else
+            "14-scene RGB sweep with 11 levels; 4-scene CGVQM sharpness sweep at 0/0.1/0.2/0.4/0.8",
+        )
+    except Exception as exc:
+        add_check("committed-sharpness-structure", "FAIL", str(exc))
 
     # 1. Validate cached-reference arithmetic against CGVQM.feature_diff.
     log = logs_dir / "score-validate-only.log"
@@ -1182,6 +1334,57 @@ for kind in score.METRICS:
             "bounded-scene-rescoring", "SKIP",
             "NOT RUN; set BENCH_CGVQM_SCENE=<scene> for one forced scene (minutes on CPU)",
         )
+    # 6. Optional current-table sharpness replay (RGB sweep + 4-scene CGVQM).
+    if cfg.get("sharpness_cgvqm"):
+        rmse_out = iso / "results/sharpness-rmse.generated.json"
+        args = [
+            py, str(CGVQM_DIR / "sharp_sweep.py"), "--frames", "5",
+            "--out", str(rmse_out),
+        ]
+        log = logs_dir / "sharpness-rmse.log"
+        print("Running sharpness RGB RMSE sweep (14 scenes, 5 frames)...", flush=True)
+        rc, out, _ = runner.run(args, shlex.join(args), log, env=env)
+        if rc == 0 and rmse_out.exists():
+            gen_doc = json.loads(rmse_out.read_text())
+            ref_doc = json.loads((COMMITTED_CGVQM / "sharpness-rmse.json").read_text())
+            ok_r, detail_r = compare_json_values(gen_doc, ref_doc, 1e-4)
+            detail_r = f"exit={rc}; generated matches sharpness-rmse.json ({detail_r})" if ok_r else f"exit={rc}; {detail_r}"
+        else:
+            ok_r, detail_r = False, f"exit={rc}; generated exists={rmse_out.exists()}"
+        add_check(
+            "sharpness-rgb-sweep", "PASS" if ok_r else "FAIL",
+            detail_r, str(log.relative_to(run_dir)),
+        )
+
+        cgvqm_out = iso / "results/sharpness-cgvqm.generated.json"
+        args = [
+            py, str(CGVQM_DIR / "score_sharpness.py"),
+            "--scenes", "Bistro", "Bridge", "Clothes", "Street",
+            "--frames", "30", "--levels", *SHARPNESS_LEVELS,
+            "--workers", str(cfg["cgvqm_workers"]),
+            "--threads", str(cfg["cgvqm_threads"]),
+            "--out", str(cgvqm_out),
+        ]
+        log = logs_dir / "sharpness-cgvqm.log"
+        print("Running sharpness CGVQM-2/CGVQM-5 replay (4 scenes)...", flush=True)
+        rc, out, _ = runner.run(args, shlex.join(args), log, env=env)
+        if rc == 0 and cgvqm_out.exists():
+            gen_doc = json.loads(cgvqm_out.read_text())
+            ref_doc = json.loads((COMMITTED_CGVQM / "sharpness-cgvqm.json").read_text())
+            ok_c, detail_c = compare_json_values(gen_doc, ref_doc, cfg["cgvqm_tolerance"])
+            detail_c = f"exit={rc}; generated matches sharpness-cgvqm.json ({detail_c})" if ok_c else f"exit={rc}; {detail_c}"
+        else:
+            ok_c, detail_c = False, f"exit={rc}; generated exists={cgvqm_out.exists()}"
+        add_check(
+            "sharpness-cgvqm", "PASS" if ok_c else "FAIL",
+            detail_c, str(log.relative_to(run_dir)),
+        )
+    else:
+        add_check(
+            "sharpness-cgvqm", "SKIP",
+            "NOT RUN; use --sharpness-cgvqm for the ~10-20 minute CPU replay of the exact 1.5x sharpness model",
+        )
+
     # The isolated workspace only holds symlinks and copied/generated tables; keep
     # logs and parsed check results in the run directory, not transient symlinks.
     if not any(c["status"] == "FAIL" for c in checks):
@@ -1261,13 +1464,13 @@ def build_summary(run_dir: Path, meta: dict, cfg: dict) -> str:
     quality_rows = read_csv(run_dir / "quality/quality.csv")
     if quality_rows:
         lines.append(
-            "| Ratio | Method | Extent | Result | Mean abs err | Focus err | Severe focus frac | Fine-detail err | Log |"
+            "| Ratio | Method | Sharpness | Extent | Result | Mean abs err | Focus err | Severe focus frac | Fine-detail err | Log |"
         )
-        lines.append("| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |")
+        lines.append("| --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | --- |")
         for r in quality_rows:
             extent = f"{r['source_width']}x{r['source_height']} -> {r['output_width']}x{r['output_height']}"
             lines.append(
-                f"| {r['ratio']} | {r['method']} | {extent} | **{r['result']}** | "
+                f"| {r['ratio']} | {r['method']} | {r['sharpness']} | {extent} | **{r['result']}** | "
                 f"{r['mean_absolute_error']} | {r['focus_region_error']} | "
                 f"{r['severe_focus_error_fraction']} | {r['fine_detail_error']} | `{r['log_file']}` |"
             )
@@ -1286,7 +1489,9 @@ def build_summary(run_dir: Path, meta: dict, cfg: dict) -> str:
     lines.append("## Performance: `spatial-profile`\n")
     lines.append(
         f"Protocol: interleaved paired repeats (`BENCH_REPEATS={cfg['repeats']}`), "
-        f"`-s {cfg['sharpness']}`, `-u {cfg['warmup_iters']} -W {cfg['warmup_ms']} -n {cfg['samples']}`; "
+        f"base sharpness `{cfg['sharpness']}`, Cross12 sharpened methods `{cfg['sharp_level']}`, "
+        f"MAKO default-sharpness methods `{cfg['mako_sharp_level']}`, "
+        f"`-u {cfg['warmup_iters']} -W {cfg['warmup_ms']} -n {cfg['samples']}`; "
         "methods cycled in rotated order within each cell and cell order rotated per repeat. "
         "Default path is copy-private-output (no direct presentation output), offscreen graph timing only."
     )
@@ -1311,21 +1516,24 @@ def build_summary(run_dir: Path, meta: dict, cfg: dict) -> str:
         if ratio_summary:
             primary = ratio_summary[0]["output_name"]
             lines.append(f"\n### Ratio medians at primary `{primary}` output\n")
-            lines.append("| Ratio | Factor | Output | Method | Repeats | Median GPU µs | Min µs | Max µs |")
-            lines.append("| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |")
+            lines.append("| Ratio | Factor | Output | Method | Sharpness | Repeats | Median GPU µs | Min µs | Max µs |")
+            lines.append("| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |")
             for r in ratio_summary:
                 lines.append(
                     f"| {r['ratio']} | {r['factor']} | {r['width']}x{r['height']} | {r['method']} | "
-                    f"{r['repeats']} | **{r['median_gpu_us']}** | {r['min_gpu_us']} | {r['max_gpu_us']} |"
+                    f"{r.get('sharpness', '')} | {r['repeats']} | **{r['median_gpu_us']}** | "
+                    f"{r['min_gpu_us']} | {r['max_gpu_us']} |"
                 )
         if timing_summary:
             lines.append("\n### All exact ratio/resolution medians\n")
             methods_seen = []
+            method_labels: dict[str, str] = {}
             for r in timing_summary:
                 if r["method"] not in methods_seen:
                     methods_seen.append(r["method"])
+                    method_labels[r["method"]] = f"{r['method']} (s={r.get('sharpness', '')})"
             lines.append(
-                "| Ratio | Output | Source -> Output | " + " | ".join(f"{m} µs" for m in methods_seen) + " |"
+                "| Ratio | Output | Source -> Output | " + " | ".join(f"{method_labels[m]} µs" for m in methods_seen) + " |"
             )
             lines.append("| --- | --- | --- | " + " | ".join("---:" for _ in methods_seen) + " |")
             cells: list[tuple[str, str, str, dict[str, str]]] = []
@@ -1414,6 +1622,16 @@ def build_summary(run_dir: Path, meta: dict, cfg: dict) -> str:
             "`scores.csv` regeneration, and `analyze.py` report diff were checked. "
             "**Full 14-scene rescoring was NOT run** (use `--full-cgvqm`; documented 1–2 hour CPU replay)."
         )
+    if cfg.get("sharpness_cgvqm"):
+        lines.append(
+            "- **Sharpness CGVQM:** exact 1.5x RGB sweep and 4-scene CGVQM-2/5 replay were requested; "
+            "see checks table for outcome."
+        )
+    else:
+        lines.append(
+            "- **Sharpness CGVQM:** committed sharpness result structure was checked. The exact 1.5x RGB sweep "
+            "and 4-scene CGVQM replay were NOT run (use `--sharpness-cgvqm`; ~10–20 min CPU)."
+        )
     lines.append(
         "- **CGVQM bounded one-scene and screenshot RMSE reruns:** not run unless explicitly requested "
         "(`BENCH_CGVQM_SCENE` / `--full-cgvqm`); screenshot reruns also require stream-hook binaries."
@@ -1426,7 +1644,7 @@ def build_summary(run_dir: Path, meta: dict, cfg: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_config(full_cgvqm: bool) -> dict:
+def build_config(full_cgvqm: bool, sharpness_cgvqm: bool = False) -> dict:
     output_dir_raw = os.environ.get("BENCH_OUTPUT_DIR", "results/spatial/benchmarks")
     output_dir = Path(output_dir_raw).expanduser()
     if not output_dir.is_absolute():
@@ -1434,8 +1652,15 @@ def build_config(full_cgvqm: bool) -> dict:
     run_id = os.environ.get("BENCH_RUN_ID") or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     ratios_raw = os.environ.get("BENCH_RATIOS", "1.5 2 1.3333333 1.25 1.2")
     sizes_raw = os.environ.get("BENCH_SIZES", "1200p 1080p 1440p 4K")
-    methods_raw = os.environ.get("BENCH_METHODS", "cross12 cross12-smaa mako-fp32 mako-fp16")
-    quality_methods_raw = os.environ.get("BENCH_QUALITY_METHODS", "cross12 cross12-smaa")
+    methods_raw = os.environ.get(
+        "BENCH_METHODS",
+        "cross12 cross12-fp16 cross12-smaa cross12-smaa-fp16 "
+        "cross12-sharp cross12-sharp-fp16 cross12-sharp-smaa cross12-sharp-smaa-fp16 "
+        "mako-fp32 mako-fp16 mako-s08-fp32 mako-s08-fp16",
+    )
+    quality_methods_raw = os.environ.get(
+        "BENCH_QUALITY_METHODS", "cross12 cross12-fp16 cross12-smaa cross12-smaa-fp16"
+    )
     ratios = [parse_ratio(t) for t in split_list(ratios_raw)]
     sizes = [parse_size(t) for t in split_list(sizes_raw)]
     methods = split_list(methods_raw)
@@ -1454,6 +1679,31 @@ def build_config(full_cgvqm: bool) -> dict:
         raise VerifyError("BENCH_METHODS selected no methods")
     if not quality_methods:
         raise VerifyError("BENCH_QUALITY_METHODS selected no methods")
+    quality_sharpness_raw = os.environ.get("BENCH_QUALITY_SHARPNESS", "0 0.2 0.8")
+    quality_sharpness_levels = split_list(quality_sharpness_raw)
+    if not quality_sharpness_levels:
+        raise VerifyError("BENCH_QUALITY_SHARPNESS selected no sharpness levels")
+    for level in quality_sharpness_levels:
+        try:
+            value = float(level)
+        except ValueError as exc:
+            raise VerifyError(f"BENCH_QUALITY_SHARPNESS contains non-numeric level {level!r}") from exc
+        if not (0.0 <= value <= 1.0):
+            raise VerifyError(f"BENCH_QUALITY_SHARPNESS level {level!r} must be 0..1")
+    base_sharpness = os.environ.get("BENCH_SHARPNESS", "0")
+    sharp_level = os.environ.get("BENCH_SHARP_LEVEL", "0.2")
+    mako_sharp_level = os.environ.get("BENCH_MAKO_SHARP_LEVEL", "0.8")
+    for env_name, level in (
+        ("BENCH_SHARPNESS", base_sharpness),
+        ("BENCH_SHARP_LEVEL", sharp_level),
+        ("BENCH_MAKO_SHARP_LEVEL", mako_sharp_level),
+    ):
+        try:
+            value = float(level)
+        except ValueError as exc:
+            raise VerifyError(f"{env_name} must be numeric: {level!r}") from exc
+        if not (0.0 <= value <= 1.0):
+            raise VerifyError(f"{env_name} must be 0..1: {level!r}")
     repeats = int(os.environ.get("BENCH_REPEATS", "3"))
     samples = int(os.environ.get("BENCH_SAMPLES", "48"))
     warmup_ms = int(os.environ.get("BENCH_WARMUP_MS", "500"))
@@ -1492,10 +1742,13 @@ def build_config(full_cgvqm: bool) -> dict:
         "quality_methods": quality_methods, "quality_methods_raw": quality_methods_raw,
         "repeats": repeats, "samples": samples,
         "warmup_ms": warmup_ms, "warmup_iters": warmup_iters,
-        "sharpness": os.environ.get("BENCH_SHARPNESS", "0"),
+        "sharpness": base_sharpness,
+        "sharp_level": sharp_level,
+        "mako_sharp_level": mako_sharp_level,
         "quality_width": int(os.environ.get("BENCH_QUALITY_WIDTH", "1920")),
         "quality_height": int(os.environ.get("BENCH_QUALITY_HEIGHT", "1200")),
-        "quality_sharpness": os.environ.get("BENCH_QUALITY_SHARPNESS", "0.5"),
+        "quality_sharpness_raw": quality_sharpness_raw,
+        "quality_sharpness_levels": quality_sharpness_levels,
         "scene": os.environ.get("BENCH_SCENE", "crowd"),
         "scene_time": os.environ.get("BENCH_SCENE_TIME", "0.5"),
         "gpu": os.environ.get("BENCH_GPU", ""),
@@ -1512,22 +1765,26 @@ def build_config(full_cgvqm: bool) -> dict:
         "cgvqm_batch": int(os.environ.get("BENCH_CGVQM_BATCH", "4")),
         "cgvqm_tolerance": float(os.environ.get("BENCH_CGVQM_TOLERANCE", "0.1")),
         "full_cgvqm": full_cgvqm,
+        "sharpness_cgvqm": sharpness_cgvqm,
     }
 
 
 def print_help() -> None:
     print(
-        "Usage: research/spatial/benchmarks/run.sh [--full-cgvqm]\n\n"
+        "Usage: research/spatial/benchmarks/run.sh [--full-cgvqm] [--sharpness-cgvqm]\n\n"
         "Runs Cross12 spatial quality, paired GPU performance profiling, and CGVQM/report\n"
         "reproducibility checks. Defaults to SSH device lbosscher@192.168.1.112; set\n"
         "BENCH_DEVICE_HOST=local for a local GPU/Lavapipe override. See README.md for\n"
-        "all BENCH_* environment overrides and output layout.\n"
+        "all BENCH_* environment overrides and output layout.\n\n"
+        "  --full-cgvqm        Replay all 14 CGVQM scenes (1-2 h CPU)\n"
+        "  --sharpness-cgvqm   Replay Cross12 sharpness RGB sweep and 4-scene CGVQM (~10-20 min CPU)\n"
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--full-cgvqm", action="store_true")
+    parser.add_argument("--sharpness-cgvqm", action="store_true")
     parser.add_argument("-h", "--help", action="store_true")
     args, unknown = parser.parse_known_args()
     if args.help:
@@ -1539,7 +1796,7 @@ def main() -> int:
         return 2
 
     try:
-        cfg = build_config(args.full_cgvqm)
+        cfg = build_config(args.full_cgvqm, args.sharpness_cgvqm)
     except Exception as exc:
         sys.stderr.write(f"configuration error: {exc}\n")
         return 2

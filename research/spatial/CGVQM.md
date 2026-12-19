@@ -139,6 +139,26 @@ screenshots with the same binaries, 1.5× geometry and border-masked RMSE:
 Cross12 is 9.1% lower RMSE than MAKO s0 (5.7% lower than MAKO default s0.8);
 Cross12+SMAA is 8.3% lower than MAKO+SMAA.
 
+## Sharpness sweep (current 1.5× table)
+
+The archived baseline table above was rendered from PR #131's original
+`fc46ec17` Cross12 table; the optimized branch ships a CGVQD-refit table. The
+current exact 1.5× kernel model (`cgvqm/sharp_sweep.py`, committed table in
+`cgvqm/phase-1.5.npy`) gives the following 14-scene RGB RMSE sweep (5 frames per
+scene) and 4-scene CGVQM validation (Bistro, Bridge, Clothes, Street; 30 frames):
+
+| Sharpness | Full CGVQD RGB RMSE | 4-scene RGB RMSE | CGVQM-2 ↑ | CGVQM-5 ↑ |
+|---:|---:|---:|---:|---:|
+| 0 | 4.6453 | 4.0470 | 93.855 | 88.925 |
+| 0.1 | **4.6022** | **4.0249** | **93.870** | 89.180 |
+| 0.2 | 4.6142 | 4.0476 | 93.838 | **89.259** |
+| 0.4 | 4.6724 | 4.1375 | 93.713 | **89.262** |
+| 0.8 | 4.8867 | 4.4395 | 93.267 | 88.754 |
+
+Full data: [`sharpness-rmse.json`](../../results/spatial/cgvqm/sharpness-rmse.json)
+and [`sharpness-cgvqm.json`](../../results/spatial/cgvqm/sharpness-cgvqm.json).
+`research/spatial/benchmarks/run.sh --sharpness-cgvqm` replays both.
+
 ## Limitations
 
 - CGVQD references are H.264-compressed 1024² rendered CG clips, not the 40 Steam
@@ -150,10 +170,12 @@ Cross12+SMAA is 8.3% lower than MAKO+SMAA.
   smoothing/overshoot; it is not a substitute for a subjective pairwise study of
   aliasing in motion.
 - No FSR1/LS1 comparator was run in this pass.
-- Cross12 is restricted to exact 1.5× SDR RGBA8 geometry (source dimensions even,
-  presentation = 3/2 source); other geometry, 2×, or HDR formats fall back to MAKO
-  Scaler. 1080p output is covered by 720p→1080p and 1200p by 800p→1200p; 1080p→
-  1440p (4/3) and 720p→1440p (2×) do not use Cross12 today.
+- The archived `scores.csv` baseline table was rendered from PR #131's original
+  `fc46ec17` Cross12 table; the optimized branch ships the CGVQD-refit table and
+  uses it in the sharpness sweep above. `--full-cgvqm` replays the archived
+  baseline path; `--sharpness-cgvqm` checks the current-table sharpness model.
+- Cross12 requires exact `p/(p-1)` SDR RGBA8 geometry (2×, 3:2, 4:3, 5:4, 6:5);
+  other geometry or HDR formats fall back to MAKO Scaler.
 
 ## Reproduce
 
